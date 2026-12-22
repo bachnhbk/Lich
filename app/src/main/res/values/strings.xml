@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Lịch</string>
+    <string name="widget_name">Lịch Bloc &amp; Thời Tiết</string>
+    <string name="full_widget_name">Lịch Bloc Full Nền</string>
+</resources>

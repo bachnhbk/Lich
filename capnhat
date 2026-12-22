@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+set -e
+ZIP_FILE=$(ls -t Lich*.zip 2>/dev/null | head -n 1)
+if [ -n "$ZIP_FILE" ]; then
+  echo "Dang giai nen $ZIP_FILE ..."
+  rm -rf _tmp_lich
+  unzip -qo "$ZIP_FILE" -d _tmp_lich
+  if [ -d "_tmp_lich/Lich_Android_Project" ]; then
+    cp -rf _tmp_lich/Lich_Android_Project/. .
+  else
+    cp -rf _tmp_lich/. .
+  fi
+  rm -rf _tmp_lich Lich*.zip
+fi
+chmod +x capnhat 2>/dev/null || true
+VER=$(grep -m1 'versionName' app/build.gradle | sed -E 's/.*"([^"]+)".*/\1/')
+git add -A
+if git diff --cached --quiet; then
+  echo "Khong co thay doi moi de day len GitHub (hien tai: v$VER)."
+else
+  git commit -m "Cap nhat Lich v${VER:-moi}"
+  git push
+  echo "XONG! Da day Lich v$VER len GitHub Actions."
+fi

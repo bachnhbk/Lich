@@ -1,0 +1,43 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'vn.lich.s24u'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "vn.lich.s24u"
+        minSdk 26
+        targetSdk 34
+        versionCode 41
+        versionName "5.9"
+    }
+
+    signingConfigs {
+        fixedKey {
+            storeFile file("lich_fixed_debug.jks")
+            storePassword "lichs24u2026"
+            keyAlias "lichkey"
+            keyPassword "lichs24u2026"
+        }
+    }
+
+    buildTypes {
+        debug {
+            signingConfig signingConfigs.fixedKey
+        }
+        release {
+            signingConfig signingConfigs.fixedKey
+            minifyEnabled false
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'androidx.appcompat:appcompat:1.6.1'
+}

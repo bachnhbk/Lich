@@ -1,0 +1,3054 @@
+<!DOCTYPE html>
+<html lang="vi" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Màn Hình Chờ — Lịch Dương • Âm Lịch &amp; Thời Tiết</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] }
+        }
+      }
+    };
+  </script>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(160deg, #f3e8ef 0%, #ebe7ee 50%, #efe9e3 100%);
+      color: #0f172a;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      overflow: hidden;
+    }
+
+    /* Fullscreen Standby Stage — soft luminous backdrop on desktop & full-bleed on S24 Ultra */
+    .standby-viewport {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle at 25% 15%, rgba(244, 114, 182, 0.18), transparent 50%),
+                  radial-gradient(circle at 75% 85%, rgba(251, 191, 36, 0.16), transparent 50%),
+                  linear-gradient(180deg, #f7eef3 0%, #ede8ee 55%, #f2ece6 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    .standby-canvas-box {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      max-width: calc(100dvh * 0.4615);
+      max-height: 100dvh;
+      background: linear-gradient(180deg, #fbf4f7 0%, #f1e6ec 25%, #ede6df 78%, #f7f1eb 100%);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow: hidden;
+      box-shadow: 0 24px 70px rgba(71, 45, 62, 0.20), 0 0 0 1px rgba(255, 255, 255, 0.75);
+    }
+
+    @media (max-width: 540px) {
+      .standby-canvas-box {
+        max-width: 100vw;
+        box-shadow: none;
+      }
+    }
+
+    /* Soft blurred ambient echo of the photo filling top & bottom seamlessly */
+    #standby-blur-layer {
+      position: absolute;
+      inset: -14%;
+      z-index: 0;
+      background-size: cover;
+      background-position: center;
+      filter: blur(34px) brightness(1.22) saturate(1.12);
+      opacity: 0.46;
+      pointer-events: none;
+    }
+
+    /* Bright pastel atmospheric veil ALWAYS ABOVE the photo so top & bottom edges never peek out */
+    #standby-veil-layer {
+      position: absolute;
+      inset: 0;
+      z-index: 3;
+      background: linear-gradient(
+        180deg,
+        rgba(255, 248, 251, 1.00) 0%,
+        rgba(255, 247, 250, 0.96) 19%,
+        rgba(255, 246, 250, 0.68) 29%,
+        rgba(255, 255, 255, 0.00) 40%,
+        rgba(255, 255, 255, 0.00) 68%,
+        rgba(252, 247, 242, 0.56) 80%,
+        rgba(252, 246, 240, 0.96) 90%,
+        rgba(252, 246, 240, 1.00) 100%
+      );
+      pointer-events: none;
+    }
+
+    /* Sharp center photo ALWAYS BELOW the top/bottom mist veil */
+    #standby-photo-layer {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 12%;
+      height: 70%;
+      z-index: 1;
+      overflow: hidden;
+      background-size: cover;
+      background-position: 50% 55%;
+      background-repeat: no-repeat;
+      -webkit-mask-image: linear-gradient(
+        to bottom,
+        transparent 0%,
+        rgba(0, 0, 0, 0.35) 6%,
+        rgba(0, 0, 0, 0.88) 14%,
+        #000000 21%,
+        #000000 83%,
+        rgba(0, 0, 0, 0.82) 90%,
+        rgba(0, 0, 0, 0.25) 96%,
+        transparent 100%
+      );
+      mask-image: linear-gradient(
+        to bottom,
+        transparent 0%,
+        rgba(0, 0, 0, 0.35) 6%,
+        rgba(0, 0, 0, 0.88) 14%,
+        #000000 21%,
+        #000000 83%,
+        rgba(0, 0, 0, 0.82) 90%,
+        rgba(0, 0, 0, 0.25) 96%,
+        transparent 100%
+      );
+      pointer-events: none;
+    }
+
+    /* Graceful Curved Frosted Dock Cradle hugging the 5 One UI Home Screen icons */
+    .dock-cradle {
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.68) 0%, rgba(255, 248, 251, 0.56) 100%);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      border: 1.5px solid rgba(255, 255, 255, 0.88);
+      box-shadow: 0 12px 32px rgba(72, 46, 66, 0.14), 0 1.5px 0 rgba(255, 255, 255, 0.95) inset;
+      border-radius: 30px;
+      transition: all 0.25s ease;
+    }
+    .dock-cradle.soft-mist {
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.44) 0%, rgba(255, 248, 251, 0.28) 100%);
+      border-color: rgba(255, 255, 255, 0.55);
+      box-shadow: 0 8px 24px rgba(72, 46, 66, 0.08);
+    }
+    .dock-cradle.hidden-cradle {
+      background: transparent;
+      border-color: transparent;
+      box-shadow: none;
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+    }
+    .sample-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 15px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.16);
+      font-weight: 800;
+      font-size: 11px;
+      transition: transform 0.2s ease;
+    }
+
+    /* Vietnamese Lịch Tờ Bloc — Translucent Blended Sheet + Multi-Layer Un-torn Paper Stack */
+    .bloc-stack-wrap {
+      position: relative;
+      padding-bottom: 11px;
+    }
+    .bloc-back-sheet {
+      position: absolute;
+      border-radius: 18px;
+      pointer-events: none;
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      transition: all 0.25s ease;
+    }
+    .bloc-back-3 {
+      left: 11px;
+      right: 11px;
+      top: 12px;
+      bottom: 0px;
+      background: rgba(245, 233, 220, 0.42);
+      border: 1px solid rgba(210, 175, 145, 0.38);
+      box-shadow: 0 10px 26px rgba(68, 38, 48, 0.14);
+      z-index: 1;
+    }
+    .bloc-back-2 {
+      left: 7px;
+      right: 7px;
+      top: 8px;
+      bottom: 4px;
+      background: rgba(250, 241, 231, 0.52);
+      border: 1px solid rgba(217, 184, 152, 0.45);
+      box-shadow: 0 6px 16px rgba(68, 38, 48, 0.10);
+      z-index: 2;
+    }
+    .bloc-back-1 {
+      left: 3.5px;
+      right: 3.5px;
+      top: 4px;
+      bottom: 8px;
+      background: rgba(254, 248, 241, 0.62);
+      border: 1px solid rgba(226, 195, 165, 0.55);
+      box-shadow: 0 3px 10px rgba(68, 38, 48, 0.08);
+      z-index: 3;
+    }
+    .amoled-widget {
+      position: relative;
+      z-index: 4;
+      background: linear-gradient(180deg, rgba(255, 251, 246, 0.68) 0%, rgba(255, 246, 240, 0.56) 65%, rgba(255, 243, 238, 0.44) 100%);
+      backdrop-filter: blur(20px) saturate(1.18);
+      -webkit-backdrop-filter: blur(20px) saturate(1.18);
+      border: 1px solid rgba(255, 255, 255, 0.72);
+      box-shadow: 0 10px 26px rgba(72, 42, 56, 0.12), 0 1px 0 rgba(255, 255, 255, 0.85) inset;
+      transition: all 0.25s ease;
+      overflow: hidden;
+    }
+    .amoled-widget::after {
+      content: "";
+      position: absolute;
+      right: 0;
+      bottom: 0;
+      width: 24px;
+      height: 24px;
+      background: linear-gradient(135deg, transparent 48%, rgba(255, 255, 255, 0.65) 52%, rgba(226, 195, 165, 0.45) 100%);
+      border-top-left-radius: 8px;
+      pointer-events: none;
+    }
+    .amoled-widget.no-glass::after {
+      display: none;
+    }
+    .bloc-rivet {
+      width: 9px;
+      height: 9px;
+      border-radius: 999px;
+      background: radial-gradient(circle at 35% 35%, #fef08a 0%, #ca8a04 65%, #713f12 100%);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 0 0 1.5px rgba(255, 255, 255, 0.35);
+    }
+    .bloc-perforation {
+      border-bottom: 1.5px dashed rgba(148, 118, 86, 0.42);
+    }
+    .quote-fade {
+      transition: opacity 0.45s ease, transform 0.45s ease;
+    }
+    .quote-fade.fading {
+      opacity: 0;
+      transform: translateY(3px);
+    }
+    /* Floating Auto-Disappearing Reminder Note on Standby Screen */
+    #screen-note-popup {
+      background: linear-gradient(135deg, rgba(255, 252, 248, 0.86), rgba(255, 245, 242, 0.76));
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(255, 255, 255, 0.90);
+      box-shadow: 0 10px 26px rgba(68, 38, 48, 0.16);
+      transition: opacity 0.45s ease, transform 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    #screen-note-popup.note-hidden {
+      opacity: 0;
+      transform: translateY(-10px) scale(0.97);
+      pointer-events: none;
+    }
+    .amoled-widget.no-glass {
+      background: transparent;
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+      border-color: transparent;
+      box-shadow: none;
+    }
+
+    .drawer-glass {
+      background: linear-gradient(180deg, #dff2fe 0%, #f5eef4 44%, #fdf8f4 100%);
+      color: #1E3A5F;
+      border: none;
+    }
+    /* Harmonize all 4 drawer tabs (Calendar, Notes, Weather, Customize) to light pastel theme */
+    .drawer-glass #dpanel-calendar .text-white,
+    .drawer-glass #dpanel-notes .text-white,
+    .drawer-glass #dpanel-widget .text-white {
+      color: #1E3A5F !important;
+    }
+    .drawer-glass #dpanel-calendar .text-slate-300,
+    .drawer-glass #dpanel-notes .text-slate-300,
+    .drawer-glass #dpanel-widget .text-slate-300 {
+      color: #3B2F2F !important;
+    }
+    .drawer-glass #dpanel-calendar .text-slate-400,
+    .drawer-glass #dpanel-notes .text-slate-400,
+    .drawer-glass #dpanel-widget .text-slate-400 {
+      color: #6B5B58 !important;
+    }
+    .drawer-glass #dpanel-calendar .text-amber-300 {
+      color: #9A3412 !important;
+    }
+    .drawer-glass #dpanel-calendar .bg-white\/5,
+    .drawer-glass #dpanel-calendar .bg-white\/10,
+    .drawer-glass #dpanel-notes .bg-white\/5,
+    .drawer-glass #dpanel-notes .bg-white\/10,
+    .drawer-glass #dpanel-widget .bg-white\/5,
+    .drawer-glass #dpanel-widget .bg-white\/10 {
+      background: rgba(255, 255, 255, 0.72) !important;
+      border-color: rgba(180, 160, 150, 0.28) !important;
+    }
+    .drawer-glass #dpanel-notes input,
+    .drawer-glass #dpanel-notes select,
+    .drawer-glass #dpanel-widget select,
+    .drawer-glass #dpanel-calendar input {
+      background: rgba(255, 255, 255, 0.88) !important;
+      color: #1E3A5F !important;
+      border-color: rgba(180, 160, 150, 0.35) !important;
+    }
+    .drawer-glass #dpanel-notes input::placeholder {
+      color: #8A7974 !important;
+    }
+
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="antialiased select-none">
+  <!-- ========================================================= -->
+  <!-- LIVE STANDBY WALLPAPER SCREEN (MÀN HÌNH CHỜ TRỰC TIẾP)    -->
+  <!-- ========================================================= -->
+  <main class="standby-viewport">
+    <div id="standby-stage" class="standby-canvas-box">
+      <!-- Soft Ambient Blurred Photo + Bright Veil + Feathered Sharp Center Photo -->
+      <div id="standby-blur-layer"></div>
+      <div id="standby-veil-layer"></div>
+      <div id="standby-photo-layer"><div id="standby-photo-inner" class="w-full h-full bg-no-repeat" style="background-size:cover; background-position:50% 55%; transform-origin:50% 55%;"></div></div>
+
+      <!-- TOP LUMINOUS BAND: LỊCH TỜ BLOC HÒA NỀN + CÁC TỜ ĐẰNG SAU CHƯA XÉ -->
+      <div class="w-full px-3 pt-4 sm:pt-5 z-10">
+        <div class="bloc-stack-wrap">
+          <div class="bloc-back-sheet bloc-back-3"></div>
+          <div class="bloc-back-sheet bloc-back-2"></div>
+          <div class="bloc-back-sheet bloc-back-1"></div>
+          <div id="top-live-widget" class="amoled-widget rounded-[18px] cursor-pointer" title="Chạm để mở Lịch tháng &amp; Thời tiết chi tiết">
+          <!-- Modern Vietnamese Lịch Bloc Header Bar (Grid 12 cols aligned exactly with Solar 7 | Lunar 5 below) -->
+          <div id="bloc-header-bar" class="grid grid-cols-12 items-stretch text-white overflow-hidden" style="background: linear-gradient(135deg, #be123c 0%, #9f1239 100%); min-height: 44px;">
+            <div class="col-span-7 flex items-center gap-1.5 pl-2.5 pr-1 py-1.5 min-w-0">
+              <span id="bloc-year-big" class="inline-flex items-center shrink-0 leading-none" style="height:30px;"></span>
+              <div class="flex-1 text-center leading-tight min-w-0">
+                <div id="bloc-month-year" class="text-[9.5px] sm:text-[10.5px] font-extrabold uppercase tracking-tight text-white whitespace-nowrap">THÁNG MƯỜI HAI</div>
+                <div id="bloc-month-en" class="text-[12px] italic text-amber-100 leading-tight whitespace-nowrap" style="font-family: 'Dancing Script', 'Brush Script MT', 'Segoe Script', cursive;">December</div>
+              </div>
+            </div>
+            <div id="st-weekday" class="col-span-5 flex items-center justify-center text-[11.5px] sm:text-[12px] font-extrabold uppercase tracking-wide text-white whitespace-nowrap rounded-bl-2xl px-1" style="background: rgba(255,255,255,0.24);">THỨ BA</div>
+            <button id="btn-bloc-prev" type="button" class="hidden" aria-hidden="true"></button>
+            <button id="btn-bloc-next" type="button" class="hidden" aria-hidden="true"></button>
+          </div>
+
+          <!-- Perforated tear-off dashed line -->
+          <div id="top-widget-hairline" class="bloc-perforation w-full h-1.5 bg-amber-50/40"></div>
+
+          <!-- Main Large Paper Sheet Body (Matches Reference Layout) -->
+          <div class="px-3 pt-1.5 pb-2">
+            <div class="grid grid-cols-12 items-stretch gap-1.5">
+              <!-- Left (7 cols): HUGE Solar Day Hero + Mini Week Strip (NO "Lịch Xuân Phương Nam") -->
+              <div class="col-span-7 flex flex-col justify-between pr-1 min-w-0">
+                <div class="flex-1 flex items-center justify-center py-1">
+                  <div id="st-solar" class="text-[64px] sm:text-[74px] font-black tracking-tighter text-rose-700 leading-[0.90]">22</div>
+                </div>
+                <div id="st-week-strip" class="grid gap-[2px] items-stretch text-center pt-1" style="grid-template-columns: 1.62fr repeat(7, 1fr) 1.68fr;"></div>
+              </div>
+
+              <!-- Right (5 cols): Exact Reference Layout — Golden Lunar Day + Soft Italic Năm + Equal-Size THÁNG/NGÀY/GIỜ -->
+              <div class="col-span-5 pl-1 text-center flex flex-col justify-center space-y-0.5">
+                <div id="st-lunar-text" class="text-[36px] sm:text-[40px] font-black leading-[0.95]" style="color:#CA8A04">14</div>
+                <div id="st-canchi-wrap" class="space-y-0.5">
+                  <div id="st-lunar-year" class="text-[12px] font-semibold italic leading-tight" style="color:#CA8A04; font-family: 'Dancing Script', 'Brush Script MT', 'Segoe Script', cursive;">Năm Bính Ngọ</div>
+                  <div id="st-lunar-month-label" class="text-[9.5px] font-bold uppercase tracking-wide leading-tight" style="color:#1C1917">THÁNG 11</div>
+                  <div id="st-canchi" class="text-[9.5px] font-bold uppercase tracking-wide leading-tight" style="color:#292524">NGÀY CANH NGỌ</div>
+                  <div id="st-lunar-hour" class="text-[9.5px] font-bold uppercase tracking-wide leading-tight" style="color:#292524">GIỜ THÌN</div>
+                </div>
+                <svg class="mx-auto my-0.5 block" width="76%" height="5" viewBox="0 0 120 6" preserveAspectRatio="none"><defs><linearGradient id="goldSpindle" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#CA8A04" stop-opacity="0.15"/><stop offset="30%" stop-color="#CA8A04" stop-opacity="0.9"/><stop offset="50%" stop-color="#EAB308" stop-opacity="1"/><stop offset="70%" stop-color="#CA8A04" stop-opacity="0.9"/><stop offset="100%" stop-color="#CA8A04" stop-opacity="0.15"/></linearGradient></defs><path d="M0,3 Q60,0 120,3 Q60,6 0,3 Z" fill="url(#goldSpindle)"/></svg>
+                <div id="st-hoangdao-mini" class="text-[8.5px] font-bold leading-snug text-center" style="color:#BE123C">
+                  <div class="tracking-wider" style="color:#443734">GIỜ HOÀNG ĐẠO</div>
+                  <div>TÝ • SỬU • MÃO</div>
+                  <div>NGỌ • THÂN • DẬU</div>
+                </div>
+                <div id="st-holiday-mini" class="hidden text-[8.5px] font-bold text-rose-700 truncate"></div>
+              </div>
+            </div>
+
+            <!-- Auto-Rotating Vietnamese Proverb / Quote Strip (Lịch Bloc) -->
+            <div id="bloc-quote-wrap" class="mt-1.5 pt-1.5 border-t border-dashed border-amber-900/30 flex items-center justify-center" title="Chạm để đổi câu châm ngôn tiếp theo">
+              <p id="st-quote-text" class="quote-fade text-[10.5px] sm:text-[11px] italic font-semibold leading-snug w-full text-center px-1" style="color:#5C343A">
+                “Ăn bớt bát, nói bớt lời.”
+              </p>
+            </div>
+
+            <!-- Integrated Compact Weather Footer on Bloc Sheet (v5.5 synced with Wallpaper) -->
+            <div class="mt-1.5 pt-1.5 border-t border-slate-300/60 flex items-center justify-between gap-1.5">
+              <div class="min-w-0 flex-1 pr-0.5">
+                <div class="flex items-center gap-1 mb-0.5 min-w-0">
+                  <svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="#C62828"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 010-5 2.5 2.5 0 010 5z"/></svg>
+                  <div id="st-city" class="text-[10px] font-extrabold leading-tight tracking-[-0.015em] whitespace-nowrap" style="color:#1E293B">P. Đức Xuân, T. Thái Nguyên</div>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <span id="st-wx-icon" class="text-xl leading-none shrink-0">☁️</span>
+                  <span id="st-wx-temp" class="text-[20px] font-extrabold leading-none shrink-0 tracking-tight" style="color:#1E293B">18°</span>
+                  <div class="min-w-0 leading-tight">
+                    <div id="st-wx-desc" class="text-[10px] font-bold truncate" style="color:#243447">Nhiều mây</div>
+                    <div id="st-wx-meta" class="text-[9px] font-semibold whitespace-nowrap" style="color:#475569">8°/18° • 💧 64%</div>
+                  </div>
+                </div>
+              </div>
+              <div id="top-forecast-strip" class="flex items-center gap-[3px] shrink-0">
+                <!-- 3-hour compact forecast badges -->
+              </div>
+            </div>
+          </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- CENTER TRANSPARENT ZONE: ONLY CLEAN WIDGET & UNOBSTRUCTED PHOTO (NO FLOATING BUTTONS) -->
+      <div id="photo-tap-zone" class="flex-1 w-full relative z-10">
+        <!-- Auto-Disappearing Floating Reminder Note Banner -->
+        <div id="screen-note-popup" class="note-hidden absolute top-2 left-3 right-3 z-20 rounded-2xl px-3 py-2 cursor-pointer overflow-hidden">
+          <div class="flex items-start justify-between gap-2">
+            <div class="flex items-start gap-2 min-w-0 flex-1">
+              <span id="popup-note-badge" class="mt-0.5 text-sm leading-none shrink-0">📌</span>
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-rose-700">
+                  <span id="popup-note-label">Ghi chú nhắc việc</span>
+                  <span id="popup-note-time" class="font-mono text-stone-500"></span>
+                </div>
+                <p id="popup-note-text" class="text-xs font-semibold text-slate-900 leading-snug mt-0.5 break-words"></p>
+              </div>
+            </div>
+            <button id="btn-dismiss-note" type="button" title="Ẩn ngay" class="p-1 rounded-full hover:bg-black/10 text-stone-500 shrink-0 transition">
+              <i data-lucide="x" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+          <!-- Shrinking countdown bar -->
+          <div class="mt-1.5 h-[2.5px] w-full bg-stone-900/10 rounded-full overflow-hidden">
+            <div id="popup-note-progress" class="h-full rounded-full" style="width:100%; background:#db2777;"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- BOTTOM APP DOCK CRADLE ZONE (83% - 94%): GRACEFULLY HUGS 5 ONE UI APP ICONS -->
+      <div id="bottom-band-wrap" class="w-full px-3.5 pb-6 sm:pb-7 z-10">
+        <div id="bottom-dock-cradle" style="display:none" class="dock-cradle px-2.5 py-2.5 flex items-center justify-around cursor-pointer" title="Chạm để đổi kiểu khay kính ôm icon ứng dụng">
+          <!-- Bottom Dock: "Lịch" App Icon (opens Settings) + Sample S24 Ultra Icons (never in exported PNG) -->
+          <div id="sample-icons-row" class="w-full flex items-center justify-around">
+            <button id="btn-open-lich-app" type="button" class="flex flex-col items-center gap-0.5 group" title="Mở ứng dụng Lịch (Cài đặt)">
+              <div class="sample-icon overflow-hidden flex-col border border-rose-200 bg-white group-hover:scale-105">
+                <div class="w-full h-3.5 bg-rose-600 text-[7px] font-extrabold text-white flex items-center justify-center tracking-wider">LỊCH</div>
+                <div id="app-icon-day" class="flex-1 w-full flex items-center justify-center text-base font-black text-rose-700 leading-none">15</div>
+              </div>
+            </button>
+            <div class="sample-icon bg-emerald-500 text-white" title="Điện thoại (Mẫu)">
+              <i data-lucide="phone" class="w-5 h-5"></i>
+            </div>
+            <div class="sample-icon bg-white text-blue-600 border border-blue-100" title="Zalo (Mẫu)">Zalo</div>
+            <div class="sample-icon bg-white text-emerald-600 border border-emerald-100" title="Trình duyệt (Mẫu)">
+              <i data-lucide="compass" class="w-5 h-5"></i>
+            </div>
+            <div class="sample-icon bg-slate-100 text-slate-800 border border-slate-200" title="Máy ảnh (Mẫu)">
+              <i data-lucide="camera" class="w-5 h-5"></i>
+            </div>
+          </div>
+          <!-- Empty state label when sample icons are toggled off -->
+          <div id="cradle-empty-hint" class="hidden w-full text-center py-2 text-[10px] font-medium text-slate-600/80">
+            Vùng khay kính ôm gọn 5 icon ứng dụng (không che chân ảnh)
+          </div>
+        </div>
+        <!-- Subtle Samsung 3-Button Nav Bar Breathing Room Indicator (Preview Only) -->
+        <div id="nav-bar-hint" style="display:none" class="mt-2.5 flex items-center justify-around px-8 opacity-35 pointer-events-none">
+          <span class="text-[11px] font-bold text-slate-700 tracking-widest">|||</span>
+          <span class="w-3 h-3 rounded-[4px] border-2 border-slate-700"></span>
+          <span class="text-[12px] font-bold text-slate-700">&lt;</span>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- ========================================================= -->
+  <!-- SLIDE-UP DRAWER: FULL CALENDAR, WEATHER & WIDGET STUDIO   -->
+  <!-- ========================================================= -->
+  <div id="app-drawer" class="fixed inset-0 z-40 hidden flex flex-col p-0" style="background: #dff2fe;">
+    <div class="drawer-glass w-full h-full rounded-none flex flex-col overflow-hidden shadow-2xl">
+      <!-- Drawer Header: Seamless Light Pastel Top Bar (No Wasted X Row) -->
+      <div class="px-3.5 pt-2.5 pb-2 border-b border-amber-900/10 space-y-2 shrink-0" style="background: transparent;">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <div class="w-7 h-7 rounded-lg overflow-hidden border border-rose-200 bg-white flex flex-col items-center shrink-0 shadow-sm">
+              <div class="w-full h-2.5 bg-rose-600"></div>
+              <div id="drawer-icon-day" class="text-[11px] font-black text-rose-700 leading-tight">15</div>
+            </div>
+            <span class="text-sm font-extrabold" style="color:#1E3A5F">Ứng dụng Lịch</span>
+          </div>
+          <button id="btn-close-drawer" type="button" aria-label="Đóng" class="w-7 h-7 rounded-full flex items-center justify-center transition" style="background: rgba(255,255,255,0.65); color:#3B2F2F; border: 1px solid rgba(180,160,150,0.28);">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+        <div class="grid grid-cols-4 gap-1 p-1 rounded-xl" style="background: rgba(255,255,255,0.58); border: 1px solid rgba(180,160,150,0.22);">
+          <button id="dtab-calendar" type="button" class="px-1.5 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition text-center">Lịch Tháng</button>
+          <button id="dtab-notes" type="button" class="px-1.5 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition text-center">Ghi Chú</button>
+          <button id="dtab-weather" type="button" class="px-1.5 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition text-center">Thời Tiết</button>
+          <button id="dtab-widget" type="button" class="px-1.5 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition text-center">Tùy Chỉnh</button>
+        </div>
+      </div>
+
+      <!-- Drawer Body -->
+      <div id="drawer-body" class="p-4 sm:p-5 overflow-y-auto space-y-4 flex-1">
+        <!-- DRAWER TAB 1: FULL MONTH SOLAR & LUNAR CALENDAR -->
+        <div id="dpanel-calendar" class="space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <button id="btn-prev-month" type="button" class="w-8 h-8 rounded-xl bg-white/10 hover:bg-white/15 flex items-center justify-center text-white">
+                <i data-lucide="chevron-left" class="w-4 h-4"></i>
+              </button>
+              <div class="text-center min-w-[140px]">
+                <div id="cal-month-heading" class="text-sm sm:text-base font-bold text-white">Tháng 12, 2026</div>
+                <div id="cal-lunar-subtitle" class="text-[11px] text-amber-300">Tháng 10 – 11 Âm lịch</div>
+              </div>
+              <button id="btn-next-month" type="button" class="w-8 h-8 rounded-xl bg-white/10 hover:bg-white/15 flex items-center justify-center text-white">
+                <i data-lucide="chevron-right" class="w-4 h-4"></i>
+              </button>
+            </div>
+            <div class="flex items-center gap-2">
+              <input id="quick-date-picker" type="date" aria-label="Chọn ngày" class="px-2.5 py-1 rounded-xl bg-white/5 border border-white/10 text-xs text-white focus:outline-none" />
+              <button id="btn-today" type="button" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-semibold text-white">Hôm nay</button>
+            </div>
+          </div>
+
+          <div id="cal-weekdays" class="grid grid-cols-7 gap-1.5 text-center text-[11px] font-bold uppercase text-slate-400"></div>
+          <div id="cal-grid" class="grid grid-cols-7 gap-1.5"></div>
+
+          <!-- Selected Day Full Info -->
+          <div class="p-3.5 rounded-2xl bg-white/5 border border-white/10 space-y-1.5 text-xs">
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-white" id="d-sel-solar">Thứ Ba, 15/12/2026</span>
+              <span class="font-semibold text-amber-300" id="d-sel-lunar">7/11 ÂL • Bính Ngọ</span>
+            </div>
+            <div class="text-slate-300" id="d-sel-canchi">Ngày Quý Hợi • Tháng Canh Tý</div>
+            <div class="text-slate-400" id="d-sel-hd">Giờ Hoàng Đạo: ...</div>
+            <div id="d-sel-holiday" class="hidden pt-1 text-rose-300 font-semibold"></div>
+          </div>
+        </div>
+
+        <!-- DRAWER TAB: NOTES WITH AUTO-HIDE TIMER -->
+        <div id="dpanel-notes" class="hidden space-y-4">
+          <form id="note-add-form" class="p-3.5 rounded-2xl bg-white/5 border border-white/10 space-y-2.5">
+            <div class="text-xs font-bold text-white flex items-center gap-1.5">
+              <i data-lucide="plus-circle" class="w-4 h-4 text-amber-400"></i>
+              <span>Thêm ghi chú hiện lên màn hình</span>
+            </div>
+            <input id="note-input-text" type="text" maxlength="100" placeholder="Ví dụ: Đón con lúc 16h30, Uống thuốc, Họp nhóm..." class="w-full px-3 py-2 rounded-xl bg-black/40 border border-white/15 text-xs sm:text-sm text-white placeholder-slate-400 focus:outline-none focus:border-pink-400" required />
+            <div class="grid grid-cols-2 gap-2">
+              <input id="note-input-time" type="time" value="19:30" class="px-3 py-2 rounded-xl bg-black/40 border border-white/15 text-xs text-white focus:outline-none" />
+              <select id="note-input-tag" class="px-3 py-2 rounded-xl bg-slate-900 border border-white/15 text-xs text-white focus:outline-none">
+                <option value="📌">📌 Nhắc việc</option>
+                <option value="❤️">❤️ Gia đình</option>
+                <option value="💼">💼 Công việc</option>
+                <option value="⏰">⏰ Quan trọng</option>
+              </select>
+            </div>
+            <button type="submit" class="w-full py-2 rounded-xl text-xs font-bold text-white transition hover:brightness-110" style="background:#db2777;">
+              Lưu &amp; Hiện thử lên màn hình
+            </button>
+          </form>
+
+          <!-- Auto-hide duration & repeat mode settings -->
+          <div class="p-3.5 rounded-2xl bg-white/5 border border-white/10 space-y-3">
+            <div>
+              <div class="text-xs font-semibold text-slate-300 mb-1.5">Thời gian hiện trên màn hình rồi tự mất đi</div>
+              <div class="grid grid-cols-4 gap-1.5">
+                <button type="button" data-note-dur="5" class="ndur-btn py-1.5 rounded-xl border text-xs font-semibold transition">5 giây</button>
+                <button type="button" data-note-dur="10" class="ndur-btn py-1.5 rounded-xl border text-xs font-semibold transition">10 giây</button>
+                <button type="button" data-note-dur="15" class="ndur-btn py-1.5 rounded-xl border text-xs font-semibold transition">15 giây</button>
+                <button type="button" data-note-dur="30" class="ndur-btn py-1.5 rounded-xl border text-xs font-semibold transition">30 giây</button>
+              </div>
+            </div>
+
+            <div>
+              <div class="text-xs font-semibold text-slate-300 mb-1.5">Chế độ tự động hiện trên màn hình chờ</div>
+              <div class="grid grid-cols-3 gap-1.5">
+                <button type="button" data-note-loop="loop" class="nloop-btn py-1.5 px-2 rounded-xl border text-[11px] font-semibold transition">🔁 Lặp mỗi 20s</button>
+                <button type="button" data-note-loop="once" class="nloop-btn py-1.5 px-2 rounded-xl border text-[11px] font-semibold transition">1️⃣ Hiện 1 lần</button>
+                <button type="button" data-note-loop="off" class="nloop-btn py-1.5 px-2 rounded-xl border text-[11px] font-semibold transition">🔕 Tắt tự hiện</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Saved Notes List -->
+          <div class="space-y-2">
+            <div class="flex items-center justify-between text-xs font-semibold text-slate-300">
+              <span>Danh sách ghi chú</span>
+              <button id="btn-trigger-note-now" type="button" class="text-pink-400 hover:text-pink-300 font-semibold">▶ Hiện ngay</button>
+            </div>
+            <div id="notes-list-container" class="space-y-2 max-h-48 overflow-y-auto pr-1"></div>
+          </div>
+        </div>
+
+        <!-- DRAWER TAB 2: FULL-SCREEN PASTEL ONE UI WEATHER (MINIMAL SCROLL) -->
+        <div id="dpanel-weather" class="hidden flex-1 flex flex-col">
+          <div id="wx-oneui-shell" class="flex-1 min-h-full px-3.5 pt-2 pb-3 space-y-2.5 flex flex-col" style="background: transparent; color: #1E3A5F;">
+            <!-- Compact Hero Row: Location + Giant Temp + Current Summary -->
+            <div class="flex items-start justify-between gap-2 pt-0.5">
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-1.5">
+                  <span id="wx-hero-city" class="text-base font-bold tracking-tight truncate" style="color:#3B2F2F">Đang định vị...</span>
+                </div>
+                <div class="flex items-baseline gap-2.5 mt-0.5">
+                  <span id="wx-hero-temp" class="text-[52px] leading-none font-bold tracking-tight" style="color:#1E3A5F">--°</span>
+                  <div class="space-y-0.5">
+                    <div id="wx-hero-desc" class="text-sm font-bold" style="color:#0369A1">Nhiều mây</div>
+                    <div id="wx-hero-range" class="text-[11px] font-semibold" style="color:#5B5250">↑ --° / ↓ --°</div>
+                    <div id="wx-hero-feels" class="text-[11px] font-medium" style="color:#7A5C58">Cảm giác như --°</div>
+                  </div>
+                </div>
+              </div>
+              <button id="btn-refresh-weather" type="button" title="Cập nhật theo vị trí hiện tại" class="w-9 h-9 rounded-full flex items-center justify-center shrink-0 shadow-sm transition" style="background: rgba(255,255,255,0.78); border: 1px solid rgba(180,160,150,0.28); color:#0369A1;">
+                <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+              </button>
+            </div>
+
+            <!-- 4-pill Compact Current Stats Row -->
+            <div class="grid grid-cols-4 gap-1.5 text-center">
+              <div class="rounded-xl py-1.5 px-1" style="background: rgba(255,255,255,0.72); border: 1px solid rgba(180,160,150,0.22);">
+                <div class="text-[9.5px] font-semibold" style="color:#7A5C58">Độ ẩm</div>
+                <div id="wx-humidity" class="text-xs font-extrabold" style="color:#1E3A5F">--%</div>
+              </div>
+              <div class="rounded-xl py-1.5 px-1" style="background: rgba(255,255,255,0.72); border: 1px solid rgba(180,160,150,0.22);">
+                <div class="text-[9.5px] font-semibold" style="color:#7A5C58">Gió</div>
+                <div id="wx-wind" class="text-xs font-extrabold" style="color:#1E3A5F">--</div>
+              </div>
+              <div class="rounded-xl py-1.5 px-1" style="background: rgba(255,255,255,0.72); border: 1px solid rgba(180,160,150,0.22);">
+                <div class="text-[9.5px] font-semibold" style="color:#7A5C58">Bình minh</div>
+                <div id="wx-sunrise" class="text-xs font-extrabold" style="color:#1E3A5F">--:--</div>
+              </div>
+              <div class="rounded-xl py-1.5 px-1" style="background: rgba(255,255,255,0.72); border: 1px solid rgba(180,160,150,0.22);">
+                <div class="text-[9.5px] font-semibold" style="color:#7A5C58">Hoàng hôn</div>
+                <div id="wx-sunset" class="text-xs font-extrabold" style="color:#1E3A5F">--:--</div>
+              </div>
+            </div>
+
+            <!-- Hourly Forecast Glass Card with Curved Amber Line -->
+            <div class="rounded-2xl p-3" style="background: rgba(255,255,255,0.76); border: 1px solid rgba(180,160,150,0.25);">
+              <div id="wx-summary-text" class="text-[11.5px] font-semibold leading-snug mb-2" style="color:#3B2F2F">
+                Đang tải dự báo theo vị trí hiện tại...
+              </div>
+              <div id="wx-hourly-strip" class="overflow-x-auto no-scrollbar pb-0.5"></div>
+            </div>
+
+            <!-- Compact 7-Day Forecast Glass Card -->
+            <div class="rounded-2xl px-3 py-2.5 flex-1" style="background: rgba(255,255,255,0.76); border: 1px solid rgba(180,160,150,0.25);">
+              <div class="text-[11px] font-bold mb-1.5" style="color:#9A3412">Dự báo 7 ngày tới</div>
+              <div id="wx-7day-list" class="space-y-1"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- DRAWER TAB 3: WIDGET CUSTOMIZATION & EXPORT -->
+        <div id="dpanel-widget" class="hidden space-y-4">
+          <div>
+            <div class="text-xs font-semibold text-slate-300 mb-2">Khay ôm 5 icon ứng dụng phía dưới</div>
+            <div class="grid grid-cols-3 gap-2">
+              <button type="button" data-bottom-mode="cradle" class="bmode-btn px-3 py-2.5 rounded-xl border text-xs font-semibold transition flex flex-col items-center gap-1">
+                <i data-lucide="rectangle-horizontal" class="w-4 h-4"></i>
+                <span>Khay kính ôm icon</span>
+              </button>
+              <button type="button" data-bottom-mode="mist" class="bmode-btn px-3 py-2.5 rounded-xl border text-xs font-semibold transition flex flex-col items-center gap-1">
+                <i data-lucide="sparkles" class="w-4 h-4"></i>
+                <span>Sương mờ dịu</span>
+              </button>
+              <button type="button" data-bottom-mode="none" class="bmode-btn px-3 py-2.5 rounded-xl border text-xs font-semibold transition flex flex-col items-center gap-1">
+                <i data-lucide="minimize-2" class="w-4 h-4"></i>
+                <span>Trống tự nhiên</span>
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <div class="text-xs font-semibold text-slate-300 mb-2">Tông nền sáng ôm ảnh</div>
+            <div class="grid grid-cols-3 gap-2">
+              <button type="button" data-bg-tone="sakura" class="tone-btn px-2.5 py-2 rounded-xl border text-xs font-semibold transition">🌸 Sương Hồng Đào</button>
+              <button type="button" data-bg-tone="sky" class="tone-btn px-2.5 py-2 rounded-xl border text-xs font-semibold transition">☁️ Trời Sáng Mát</button>
+              <button type="button" data-bg-tone="cream" class="tone-btn px-2.5 py-2 rounded-xl border text-xs font-semibold transition">✨ Kem Nắng Ấm</button>
+            </div>
+          </div>
+
+          <div>
+            <div class="text-xs font-semibold text-slate-300 mb-2">Màu nhấn Widget</div>
+            <div id="widget-accent-list" class="flex flex-wrap items-center gap-2"></div>
+          </div>
+
+          <div>
+            <div class="text-xs font-semibold text-slate-300 mb-2">Tự động thay đổi câu châm ngôn trên tờ lịch</div>
+            <div class="grid grid-cols-3 gap-2">
+              <button type="button" data-quote-mode="8s" class="qmode-btn px-2.5 py-2 rounded-xl border text-xs font-semibold transition">⏱️ Mỗi 8 giây</button>
+              <button type="button" data-quote-mode="30s" class="qmode-btn px-2.5 py-2 rounded-xl border text-xs font-semibold transition">⏳ Mỗi 30 giây</button>
+              <button type="button" data-quote-mode="daily" class="qmode-btn px-2.5 py-2 rounded-xl border text-xs font-semibold transition">📅 Đổi theo ngày</button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <label class="flex items-center justify-between p-2.5 rounded-xl bg-white/5 border border-white/10 cursor-pointer">
+              <span class="text-xs font-medium text-slate-200">Khung kính</span>
+              <input id="opt-widget-glass" type="checkbox" checked class="w-4 h-4 accent-pink-400 rounded" />
+            </label>
+            <label class="flex items-center justify-between p-2.5 rounded-xl bg-white/5 border border-white/10 cursor-pointer">
+              <span class="text-xs font-medium text-slate-200">Can Chi</span>
+              <input id="opt-widget-canchi" type="checkbox" checked class="w-4 h-4 accent-pink-400 rounded" />
+            </label>
+            <label class="flex items-center justify-between p-2.5 rounded-xl bg-white/5 border border-white/10 cursor-pointer">
+              <span class="text-xs font-medium text-slate-200">Hiện icon mẫu</span>
+              <input id="opt-sample-icons" type="checkbox" checked class="w-4 h-4 accent-pink-400 rounded" />
+            </label>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+            <button id="btn-export-full-wp" type="button" class="w-full py-2.5 px-4 rounded-xl text-xs sm:text-sm font-bold text-black flex items-center justify-center gap-2 transition hover:brightness-110" style="background:#f472b6;">
+              <i data-lucide="download" class="w-4 h-4"></i>
+              <span>Tải Ảnh Nền + Widget (QHD+)</span>
+            </button>
+            <button id="btn-export-transparent-widget" type="button" class="w-full py-2.5 px-4 rounded-xl text-xs sm:text-sm font-semibold text-white bg-white/10 hover:bg-white/15 border border-white/15 flex items-center justify-center gap-2 transition">
+              <i data-lucide="layers" class="w-4 h-4"></i>
+              <span>Tải Widget PNG Trong Suốt</span>
+            </button>
+          </div>
+
+          <div class="pt-1 flex items-center justify-between gap-2 p-3 rounded-xl bg-white/5 border border-white/10">
+            <span class="text-xs text-slate-300">Muốn thay ảnh gia đình khác?</span>
+            <label for="custom-bg-upload" onclick="if(window.AndroidBridge && window.AndroidBridge.pickWallpaperFromDevice){event.preventDefault();window.AndroidBridge.pickWallpaperFromDevice();}" class="cursor-pointer px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold text-white transition">
+              Chọn ảnh từ máy
+            </label>
+            <input id="custom-bg-upload" type="file" accept="image/*" class="hidden" />
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Direct On-Photo Drag & Pinch-Zoom Overlay -->
+  <div id="wp-gesture-overlay" class="fixed inset-0 z-50 hidden" style="touch-action: none; background: transparent;">
+    <div class="absolute inset-x-0 bottom-4 px-3 pointer-events-auto space-y-2">
+      <div class="flex justify-center pointer-events-none">
+        <div class="px-3.5 py-1 rounded-full text-[11px] font-bold text-white shadow-md whitespace-nowrap" style="background: rgba(190, 18, 60, 0.88);">
+          1 ngón: kéo ảnh • 2 ngón: phóng to / thu nhỏ
+        </div>
+      </div>
+      <div class="max-w-md mx-auto rounded-2xl p-2.5 shadow-2xl border border-pink-200/90 flex items-center justify-between gap-2" style="background: rgba(255, 252, 249, 0.95); backdrop-filter: blur(16px);">
+        <div class="flex items-center gap-1">
+          <button id="btn-wp-zoom-out" type="button" class="w-9 h-9 rounded-xl bg-stone-100 border border-stone-300 text-stone-800 text-lg font-black flex items-center justify-center active:scale-95">−</button>
+          <span id="lbl-wp-zoom" class="w-11 text-center text-xs font-extrabold text-rose-700">100%</span>
+          <button id="btn-wp-zoom-in" type="button" class="w-9 h-9 rounded-xl bg-stone-100 border border-stone-300 text-stone-800 text-lg font-black flex items-center justify-center active:scale-95">+</button>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button id="btn-wp-adj-reset" type="button" class="px-3 h-9 rounded-xl bg-white border border-stone-300 text-stone-700 text-xs font-bold active:scale-95">Đặt lại</button>
+          <button id="btn-wp-adj-save" type="button" class="px-4 h-9 rounded-xl bg-rose-600 text-white text-xs font-bold shadow active:scale-95">Lưu xong</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-2xl bg-black/90 border border-white/15 text-xs font-medium text-white shadow-2xl opacity-0 pointer-events-none transition-all duration-300">
+    <span id="toast-msg">Đã cập nhật!</span>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. VIETNAMESE LUNAR CALENDAR ENGINE (Ho Ngoc Duc Astronomical Algorithm)
+    // =========================================================================
+    const PI = Math.PI;
+    function INT(d) { return Math.floor(d); }
+
+    function jdFromDate(dd, mm, yy) {
+      const a = INT((14 - mm) / 12);
+      const y = yy + 4800 - a;
+      const m = mm + 12 * a - 3;
+      let jd = dd + INT((153 * m + 2) / 5) + 365 * y + INT(y / 4) - INT(y / 100) + INT(y / 400) - 32045;
+      if (jd < 2299161) {
+        jd = dd + INT((153 * m + 2) / 5) + 365 * y + INT(y / 4) - 32083;
+      }
+      return jd;
+    }
+
+    function newMoon(k) {
+      const T = k / 1236.85;
+      const T2 = T * T;
+      const T3 = T2 * T;
+      const dr = PI / 180;
+      let Jd1 = 2415020.75933 + 29.53058868 * k + 0.0001178 * T2 - 0.000000155 * T3;
+      Jd1 += 0.00033 * Math.sin((166.56 + 132.87 * T - 0.009173 * T2) * dr);
+      const M = 359.2242 + 29.10535608 * k - 0.0000333 * T2 - 0.00000347 * T3;
+      const Mpr = 306.0253 + 385.81691806 * k + 0.0107306 * T2 + 0.00001236 * T3;
+      const F = 21.2964 + 390.67050646 * k - 0.0016528 * T2 - 0.00000239 * T3;
+      let C1 = (0.1734 - 0.000393 * T) * Math.sin(M * dr) + 0.0021 * Math.sin(2 * dr * M);
+      C1 -= 0.4068 * Math.sin(Mpr * dr) + 0.0161 * Math.sin(dr * 2 * Mpr);
+      C1 -= 0.0004 * Math.sin(dr * 3 * Mpr);
+      C1 += 0.0104 * Math.sin(dr * 2 * F) - 0.0051 * Math.sin(dr * (M + Mpr));
+      C1 -= 0.0074 * Math.sin(dr * (M - Mpr)) + 0.0004 * Math.sin(dr * (2 * F + M));
+      C1 -= 0.0004 * Math.sin(dr * (2 * F - M)) - 0.0006 * Math.sin(dr * (2 * F + Mpr));
+      C1 += 0.0010 * Math.sin(dr * (2 * F - Mpr)) + 0.0005 * Math.sin(dr * (2 * Mpr + M));
+      const deltat = T < -11
+        ? 0.001 + 0.000839 * T + 0.0002261 * T2 - 0.00000845 * T3 - 0.000000081 * T * T3
+        : -0.000278 + 0.000265 * T + 0.000262 * T2;
+      return Jd1 + C1 - deltat;
+    }
+
+    function sunLongitude(jdn) {
+      const T = (jdn - 2451545.0) / 36525;
+      const T2 = T * T;
+      const dr = PI / 180;
+      const M = 357.52910 + 35999.05030 * T - 0.0001559 * T2 - 0.00000048 * T * T2;
+      const L0 = 280.46645 + 36000.76983 * T + 0.0003032 * T2;
+      let DL = (1.914600 - 0.004817 * T - 0.000014 * T2) * Math.sin(dr * M);
+      DL += (0.019993 - 0.000101 * T) * Math.sin(dr * 2 * M) + 0.000290 * Math.sin(dr * 3 * M);
+      let L = (L0 + DL) * dr;
+      L -= PI * 2 * INT(L / (PI * 2));
+      return L;
+    }
+
+    function getSunLongitude(dayNumber, tz) { return INT(sunLongitude(dayNumber - 0.5 - tz / 24) / PI * 6); }
+    function getNewMoonDay(k, tz) { return INT(newMoon(k) + 0.5 + tz / 24); }
+    function getLunarMonth11(yy, tz) {
+      const off = jdFromDate(31, 12, yy) - 2415021;
+      const k = INT(off / 29.530588853);
+      let nm = getNewMoonDay(k, tz);
+      if (getSunLongitude(nm, tz) >= 9) nm = getNewMoonDay(k - 1, tz);
+      return nm;
+    }
+    function getLeapMonthOffset(a11, tz) {
+      const k = INT((a11 - 2415021.076998695) / 29.530588853 + 0.5);
+      let last = 0, i = 1;
+      let arc = getSunLongitude(getNewMoonDay(k + i, tz), tz);
+      do { last = arc; i++; arc = getSunLongitude(getNewMoonDay(k + i, tz), tz); } while (arc !== last && i < 14);
+      return i - 1;
+    }
+
+    const lunarCache = {};
+    function convertSolar2Lunar(dd, mm, yy, tz = 7) {
+      const key = `${yy}-${mm}-${dd}`;
+      if (lunarCache[key]) return lunarCache[key];
+      const dayNumber = jdFromDate(dd, mm, yy);
+      const k = INT((dayNumber - 2415021.076998695) / 29.530588853);
+      let monthStart = getNewMoonDay(k + 1, tz);
+      if (monthStart > dayNumber) monthStart = getNewMoonDay(k, tz);
+      let a11 = getLunarMonth11(yy, tz);
+      let b11 = a11;
+      let lunarYear;
+      if (a11 >= monthStart) {
+        lunarYear = yy;
+        a11 = getLunarMonth11(yy - 1, tz);
+      } else {
+        lunarYear = yy + 1;
+        b11 = getLunarMonth11(yy + 1, tz);
+      }
+      const lunarDay = dayNumber - monthStart + 1;
+      const diff = INT((monthStart - a11) / 29);
+      let lunarLeap = 0;
+      let lunarMonth = diff + 11;
+      if (b11 - a11 > 365) {
+        const leapMonthDiff = getLeapMonthOffset(a11, tz);
+        if (diff >= leapMonthDiff) {
+          lunarMonth = diff + 10;
+          if (diff === leapMonthDiff) lunarLeap = 1;
+        }
+      }
+      if (lunarMonth > 12) lunarMonth -= 12;
+      if (lunarMonth >= 11 && diff < 4) lunarYear -= 1;
+      const res = { day: lunarDay, month: lunarMonth, year: lunarYear, leap: lunarLeap, jd: dayNumber };
+      lunarCache[key] = res;
+      return res;
+    }
+
+    const CAN = ['Giáp', 'Ất', 'Bính', 'Đinh', 'Mậu', 'Kỷ', 'Canh', 'Tân', 'Nhâm', 'Quý'];
+    const CHI = ['Tý', 'Sửu', 'Dần', 'Mão', 'Thìn', 'Tỵ', 'Ngọ', 'Mùi', 'Thân', 'Dậu', 'Tuất', 'Hợi'];
+    const CHI_HOURS = ['23-1h', '1-3h', '3-5h', '5-7h', '7-9h', '9-11h', '11-13h', '13-15h', '15-17h', '17-19h', '19-21h', '21-23h'];
+    const HOANG_DAO_PATTERNS = [
+      [0, 1, 3, 6, 8, 9],
+      [2, 3, 5, 8, 10, 11],
+      [0, 1, 4, 5, 7, 10],
+      [0, 2, 3, 6, 7, 9],
+      [2, 4, 5, 8, 9, 11],
+      [1, 4, 6, 7, 10, 11]
+    ];
+    const WEEKDAYS_FULL = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
+    const WEEKDAYS_SHORT = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+
+    function getCanChiYear(y) { return `${CAN[(y + 6) % 10]} ${CHI[(y + 8) % 12]}`; }
+    function getCanChiMonth(m, y) { return `${CAN[(y * 12 + m + 3) % 10]} ${CHI[(m + 1) % 12]}`; }
+    function getCanChiDay(jd) { return `${CAN[(jd + 9) % 10]} ${CHI[(jd + 1) % 12]}`; }
+    function getHoangDaoHours(jd) {
+      const p = HOANG_DAO_PATTERNS[((jd + 1) % 12) % 6];
+      return p.map(i => `${CHI[i]} (${CHI_HOURS[i]})`).join(', ');
+    }
+
+    const SOLAR_HOLIDAYS = {
+      '1-1': 'Tết Dương lịch', '14-2': 'Lễ Tình nhân', '8-3': 'Quốc tế Phụ nữ',
+      '30-4': 'Giải phóng miền Nam', '1-5': 'Quốc tế Lao động', '1-6': 'Quốc tế Thiếu nhi',
+      '2-9': 'Quốc khánh Việt Nam', '20-10': 'Ngày Phụ nữ Việt Nam', '20-11': 'Ngày Nhà giáo Việt Nam',
+      '24-12': 'Đêm Giáng Sinh', '25-12': 'Lễ Giáng Sinh'
+    };
+    const LUNAR_HOLIDAYS = {
+      '1-1': 'Mùng 1 Tết Nguyên Đán', '2-1': 'Mùng 2 Tết Nguyên Đán', '3-1': 'Mùng 3 Tết Nguyên Đán',
+      '15-1': 'Rằm tháng Giêng', '10-3': 'Giỗ Tổ Hùng Vương', '15-4': 'Lễ Phật Đản',
+      '5-5': 'Tết Đoan Ngọ', '15-7': 'Lễ Vu Lan', '15-8': 'Tết Trung Thu', '23-12': 'Ông Công Ông Táo'
+    };
+    function getHoliday(d, m, y, lunar) {
+      if (SOLAR_HOLIDAYS[`${d}-${m}`]) return SOLAR_HOLIDAYS[`${d}-${m}`];
+      if (!lunar.leap && LUNAR_HOLIDAYS[`${lunar.day}-${lunar.month}`]) return LUNAR_HOLIDAYS[`${lunar.day}-${lunar.month}`];
+      return null;
+    }
+
+    // =========================================================================
+    // 2. STATE & WEATHER ENGINE
+    // =========================================================================
+    const DEFAULT_BG_SRC = '';
+    const BG_TONES = {
+      sakura: {
+        top: '#fbf2f6', mid1: '#f3e5ec', mid2: '#eee6df', bot: '#f7f0ea',
+        veilTop: 'rgba(255, 246, 250, 0.74)', veilBot: 'rgba(252, 246, 240, 0.78)'
+      },
+      sky: {
+        top: '#eef6fc', mid1: '#e6f0f8', mid2: '#ecf0f3', bot: '#f2f6f9',
+        veilTop: 'rgba(240, 248, 255, 0.76)', veilBot: 'rgba(242, 247, 252, 0.80)'
+      },
+      cream: {
+        top: '#fcf6ec', mid1: '#f6ede0', mid2: '#f1e9de', bot: '#f9f3e8',
+        veilTop: 'rgba(255, 250, 240, 0.76)', veilBot: 'rgba(252, 246, 236, 0.80)'
+      }
+    };
+    const CITIES = {
+      bang_thanh: { name: 'Bằng Thành, Thái Nguyên', short: 'Bằng Thành', lat: 22.583, lon: 105.750 },
+      thai_nguyen: { name: 'TP. Thái Nguyên', short: 'Thái Nguyên', lat: 21.5942, lon: 105.8482 },
+      bac_kan: { name: 'TP. Bắc Kạn', short: 'Bắc Kạn', lat: 22.1470, lon: 105.8348 },
+      ha_noi: { name: 'Hà Nội', short: 'Hà Nội', lat: 21.0285, lon: 105.8542 },
+      hai_phong: { name: 'Hải Phòng', short: 'Hải Phòng', lat: 20.8449, lon: 106.6881 },
+      da_nang: { name: 'Đà Nẵng', short: 'Đà Nẵng', lat: 16.0544, lon: 108.2022 },
+      hcm: { name: 'TP. Hồ Chí Minh', short: 'TP.HCM', lat: 10.8231, lon: 106.6297 }
+    };
+    const ACCENTS = [
+      { id: 'sakura', name: 'Hồng Đào', hex: '#db2777' },
+      { id: 'amber', name: 'Vàng Hổ Phách', hex: '#d97706' },
+      { id: 'sky', name: 'Xanh Dương', hex: '#0284c7' },
+      { id: 'emerald', name: 'Xanh Ngọc', hex: '#059669' },
+      { id: 'slate', name: 'Xám Than', hex: '#334155' }
+    ];
+
+    function mapWmo(code) {
+      if (code === 0) return { desc: 'Trời quang', icon: '☀️' };
+      if (code === 1 || code === 2) return { desc: 'Ít mây', icon: '⛅' };
+      if (code === 3) return { desc: 'Nhiều mây', icon: '☁️' };
+      if (code === 45 || code === 48) return { desc: 'Sương mù', icon: '🌫️' };
+      if ((code >= 51 && code <= 57) || (code >= 61 && code <= 63)) return { desc: 'Mưa nhẹ', icon: '🌦️' };
+      if (code >= 65 && code <= 67) return { desc: 'Mưa vừa', icon: '🌧️' };
+      if (code >= 80 && code <= 82) return { desc: 'Mưa rào', icon: '🌧️' };
+      if (code >= 95) return { desc: 'Có dông', icon: '⛈️' };
+      return { desc: 'Nhiều mây', icon: '☁️' };
+    }
+
+    const nowObj = new Date();
+    const TODAY = { d: nowObj.getDate(), m: nowObj.getMonth() + 1, y: nowObj.getFullYear() };
+
+    let bgImageObj = null;
+    const BLOC_QUOTES = [
+      'Ăn bớt bát, nói bớt lời.',
+      'Một nụ cười bằng mười thang thuốc bổ.',
+      'Gia đình là điểm tựa bình yên nhất của mỗi người.',
+      'Tâm an vạn sự an, lòng tĩnh mọi điều lành.',
+      'Có công mài sắt, có ngày nên kim.',
+      'Đi một ngày đàng, học một sàng khôn.',
+      'Hạnh phúc không ở đích đến, mà trên từng bước đường ta đi.',
+      'Lời nói chẳng mất tiền mua, lựa lời mà nói cho vừa lòng nhau.',
+      'Bình tĩnh trước giông bão, dịu dàng trước người thương.',
+      'Mỗi ngày mới là một cơ hội để bắt đầu điều tốt đẹp.',
+      'Sức khỏe là vốn quý nhất, giữ gìn hôm nay cho mai sau.',
+      'Kiên trì một chút, thành công sẽ mỉm cười.',
+      'Cây xanh thì lá cũng xanh, cha mẹ hiền lành để đức cho con.',
+      'Biết đủ là giàu, biết dừng là khôn.',
+      'Gieo nhân lành, ắt gặt quả ngọt.',
+      'Việc hôm nay chớ để ngày mai.',
+      'Sống chậm lại, yêu thương nhiều hơn.',
+      'Đoàn kết là sức mạnh, yêu thương là cội nguồn.',
+      'Học ăn, học nói, học gói, học mở.',
+      'Trời không phụ lòng người biết cố gắng.',
+      'Bớt lo âu, thêm nụ cười cho một ngày trọn vẹn.',
+      'Chân thành là con đường ngắn nhất chạm tới trái tim.',
+      'Khiêm tốn bao nhiêu cũng chưa đủ, tự kiêu một chút cũng là thừa.',
+      'Nắng mưa là chuyện của trời, bình yên là chuyện ở nơi lòng mình.',
+      'Cơm dẻo canh ngọt nhờ lửa nhỏ, nhà êm cửa ấm nhờ nhường nhịn.',
+      'Thất bại là mẹ thành công, kiên nhẫn là chìa khóa mở cửa.',
+      'Cho đi là còn mãi, sẻ chia để niềm vui nhân đôi.',
+      'Đừng đếm những ngày đã qua, hãy làm cho mỗi ngày đều đáng nhớ.',
+      'Tĩnh lặng để lắng nghe, mỉm cười để bước tiếp.',
+      'Chữ Tâm kia mới bằng ba chữ Tài.',
+      'Bình an trong tâm, rạng rỡ trong từng khoảnh khắc.'
+    ];
+
+    let quoteTimer = null;
+    let noteHideTimer = null;
+    let noteLoopTimer = null;
+    let noteAnimFrame = null;
+
+    function loadSavedNotes() {
+      try {
+        const raw = localStorage.getItem('s24u_bloc_notes_v1');
+        if (raw) return JSON.parse(raw);
+      } catch (e) {}
+      return [
+        { id: 'n-1', text: 'Nhớ chuẩn bị đồ ấm cho cả nhà buổi tối nhé!', time: '19:30', tag: '❤️', active: true },
+        { id: 'n-2', text: 'Kiểm tra lịch hẹn ngày mai & sạc đầy pin điện thoại.', time: '21:00', tag: '📌', active: true }
+      ];
+    }
+    function saveNotes() {
+      try {
+        const json = JSON.stringify(state.notes);
+        localStorage.setItem('s24u_bloc_notes_v1', json);
+        if (window.AndroidBridge && window.AndroidBridge.syncNotes) {
+          window.AndroidBridge.syncNotes(json);
+        }
+      } catch (e) {}
+    }
+
+    const state = {
+      drawerTab: 'calendar',
+      bottomMode: 'cradle', // 'cradle' | 'mist' | 'none'
+      quoteMode: '8s', // '8s' | '30s' | 'daily'
+      quoteIndex: (TODAY.d - 1) % BLOC_QUOTES.length,
+      noteDurationSec: 8, // 5 | 10 | 15 | 30
+      noteLoopMode: 'loop', // 'loop' | 'once' | 'off'
+      noteCursor: 0,
+      notes: [],
+      showSampleIcons: false,
+      bgTone: 'sakura', // 'sakura' | 'sky' | 'cream'
+      accent: '#db2777',
+      glass: true,
+      showCanChi: true,
+      viewYear: TODAY.y,
+      viewMonth: TODAY.m,
+      selected: { ...TODAY },
+      cityKey: 'bang_thanh',
+      weather: {
+        live: false,
+        temp: 15,
+        min: 14,
+        max: 16,
+        humidity: 96,
+        wind: 1.2,
+        sunrise: '06:29',
+        sunset: '17:15',
+        code: 3,
+        hourly: [
+          { time: '09:00', temp: 15, code: 61, pop: 80 },
+          { time: '12:00', temp: 15, code: 61, pop: 90 },
+          { time: '15:00', temp: 15, code: 3, pop: 70 },
+          { time: '18:00', temp: 15, code: 3, pop: 60 },
+          { time: '21:00', temp: 16, code: 61, pop: 80 },
+          { time: '00:00', temp: 15, code: 61, pop: 75 }
+        ],
+        daily: Array.from({ length: 7 }, (_, i) => {
+          const dt = new Date(TODAY.y, TODAY.m - 1, TODAY.d + i);
+          const lbl = `${String(dt.getDate()).padStart(2, '0')}/${String(dt.getMonth() + 1).padStart(2, '0')}`;
+          const presets = [
+            { code: 3, min: 14, max: 16, pop: 90 },
+            { code: 61, min: 17, max: 21, pop: 85 },
+            { code: 61, min: 16, max: 20, pop: 80 },
+            { code: 63, min: 17, max: 22, pop: 75 },
+            { code: 61, min: 14, max: 19, pop: 70 },
+            { code: 2, min: 15, max: 22, pop: 30 },
+            { code: 1, min: 16, max: 23, pop: 20 }
+          ];
+          return { date: lbl, ...presets[i] };
+        })
+      }
+    };
+
+    state.notes = loadSavedNotes();
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      document.getElementById('toast-msg').textContent = msg;
+      el.classList.remove('opacity-0');
+      el.classList.add('opacity-100');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.add('opacity-0');
+        el.classList.remove('opacity-100');
+      }, 2400);
+    }
+
+    // =========================================================================
+    // 3. LIVE STANDBY SCREEN RENDERER & AUTO-QUOTE ENGINE
+    // =========================================================================
+    function getCurrentQuote() {
+      return BLOC_QUOTES[state.quoteIndex % BLOC_QUOTES.length];
+    }
+
+    function rotateQuoteAnimated(nextIdx) {
+      if (state.isSpecialDay && typeof nextIdx !== 'number') return;
+      const el = document.getElementById('st-quote-text');
+      const target = typeof nextIdx === 'number'
+        ? ((nextIdx % BLOC_QUOTES.length) + BLOC_QUOTES.length) % BLOC_QUOTES.length
+        : (state.quoteIndex + 1) % BLOC_QUOTES.length;
+      state.quoteIndex = target;
+      if (!el) return;
+      el.classList.add('fading');
+      setTimeout(() => {
+        el.textContent = `“${getCurrentQuote()}”`;
+        el.classList.remove('fading');
+      }, 260);
+    }
+
+    function startQuoteAutoRotation() {
+      if (quoteTimer) {
+        clearInterval(quoteTimer);
+        quoteTimer = null;
+      }
+      if (state.quoteMode === '8s') {
+        quoteTimer = setInterval(() => rotateQuoteAnimated(), 8000);
+      } else if (state.quoteMode === '30s') {
+        quoteTimer = setInterval(() => rotateQuoteAnimated(), 30000);
+      }
+    }
+    function renderStandbyScreen() {
+      const { d, m, y } = state.selected;
+      const dt = new Date(y, m - 1, d);
+      const lunar = convertSolar2Lunar(d, m, y);
+      const wx = state.weather;
+      const info = mapWmo(wx.code);
+      const city = CITIES[state.cityKey] || CITIES.bang_thanh;
+      const acc = state.accent;
+
+      // Apply bright pastel tone
+      const tone = BG_TONES[state.bgTone] || BG_TONES.sakura;
+      const stage = document.getElementById('standby-stage');
+      stage.style.background = `linear-gradient(180deg, ${tone.top} 0%, ${tone.mid1} 25%, ${tone.mid2} 78%, ${tone.bot} 100%)`;
+      const veil = document.getElementById('standby-veil-layer');
+      veil.style.background = `linear-gradient(180deg, ${tone.veilTop} 0%, rgba(255,255,255,0.28) 21%, rgba(255,255,255,0) 35%, rgba(255,255,255,0) 68%, rgba(255,255,255,0.34) 82%, ${tone.veilBot} 100%)`;
+
+      // Top Lịch Tờ Bloc blended styling + stacked sheets visibility
+      const topEl = document.getElementById('top-live-widget');
+      topEl.classList.toggle('no-glass', !state.glass);
+      document.querySelectorAll('.bloc-back-sheet').forEach(el => {
+        el.classList.toggle('hidden', !state.glass);
+      });
+      const blocBar = document.getElementById('bloc-header-bar');
+      blocBar.style.background = `linear-gradient(135deg, ${acc}d9 0%, rgba(136, 19, 55, 0.78) 100%)`;
+
+      const VI_MONTHS = ['', 'THÁNG GIÊNG', 'THÁNG HAI', 'THÁNG BA', 'THÁNG TƯ', 'THÁNG NĂM', 'THÁNG SÁU', 'THÁNG BẢY', 'THÁNG TÁM', 'THÁNG CHÍN', 'THÁNG MƯỜI', 'THÁNG MƯỜI MỘT', 'THÁNG MƯỜI HAI'];
+      const EN_MONTHS = ['', 'January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+      const yrBigEl = document.getElementById('bloc-year-big');
+      if (yrBigEl) {
+        if (y >= 2020 && y <= 2031) {
+          yrBigEl.innerHTML = `<img src="years/year_${y}.png" alt="${y}" style="height:33px;width:auto;object-fit:contain;display:block;filter:drop-shadow(0 1.5px 2px rgba(55,6,22,0.55));"/>`;
+        } else {
+        const yStr = String(y);
+        const lYr = lunar.year || y;
+        const chiIdx = ((lYr + 8) % 12 + 12) % 12;
+        const mSrc = `mascots/zodiac_${chiIdx}.png`;
+        const zPals = [
+          ['#242838','#94A3B8','#F8FAFC','#CBD5E1'], // 0 Tý - Bạch Kim
+          ['#451A10','#B86B3D','#FFDFC2','#E3A16B'], // 1 Sửu - Đồng Đỏ
+          ['#4F180A','#D9731E','#FFE1B3','#F5A342'], // 2 Dần - Cam Lửa
+          ['#10362C','#3DA885','#D4FFE9','#7BE0BA'], // 3 Mão - Ngọc Bích
+          ['#102446','#3B82C4','#D6F0FF','#7CC4FA'], // 4 Thìn - Sapphire
+          ['#31144A','#9656BA','#F2DEFF','#C794EB'], // 5 Tỵ - Tím Thạch Anh
+          ['#480A1C','#C4821E','#FFF8DC','#F2C249'], // 6 Ngọ - Vàng Kim
+          ['#461614','#B8862D','#FFF2CC','#E5B85C'], // 7 Mùi - Vàng Đồng
+          ['#4A1810','#D18A28','#FFECC2','#F0B14A'], // 8 Thân - Hổ Phách
+          ['#4E1412','#D9642C','#FFDAC2','#F29258'], // 9 Dậu - Vàng Cam Đỏ
+          ['#4A1820','#C87862','#FFE0D4','#EAA38C'], // 10 Tuất - Vàng Hồng
+          ['#4C1A24','#D48E72','#FFEBE0','#F2B69C']  // 11 Hợi - Vàng Đào
+        ];
+        const pal = zPals[chiIdx] || zPals[6];
+        const digitSvg = (ch, dx) => {
+          const x = v => (dx + v);
+          switch (ch) {
+            case '0': return `M ${x(38)} 14 C ${x(6)} 16 ${x(-2)} 52 ${x(6)} 88 C ${x(12)} 114 ${x(42)} 118 ${x(60)} 100 C ${x(74)} 82 ${x(74)} 38 ${x(56)} 20 C ${x(46)} 12 ${x(32)} 14 ${x(22)} 22`;
+            case '1': return `M ${x(14)} 34 C ${x(28)} 26 ${x(38)} 18 ${x(44)} 14 C ${x(42)} 46 ${x(40)} 80 ${x(38)} 112 M ${x(16)} 112 C ${x(32)} 108 ${x(48)} 114 ${x(62)} 110`;
+            case '2': return `M ${x(28)} 52 C ${x(2)} 50 ${x(2)} 15 ${x(40)} 14 C ${x(72)} 13 ${x(74)} 48 ${x(46)} 72 C ${x(26)} 90 ${x(10)} 100 ${x(0)} 112 C ${x(26)} 100 ${x(54)} 116 ${x(74)} 104`;
+            case '3': return `M ${x(10)} 28 C ${x(26)} 10 ${x(68)} 12 ${x(66)} 38 C ${x(64)} 54 ${x(46)} 60 ${x(30)} 62 C ${x(56)} 62 ${x(74)} 78 ${x(68)} 100 C ${x(62)} 118 ${x(22)} 118 ${x(6)} 102`;
+            case '4': return `M ${x(52)} 14 C ${x(34)} 40 ${x(18)} 64 ${x(4)} 82 L ${x(72)} 82 M ${x(54)} 16 C ${x(52)} 50 ${x(50)} 82 ${x(50)} 114`;
+            case '5': return `M ${x(66)} 16 C ${x(46)} 14 ${x(26)} 16 ${x(16)} 18 L ${x(10)} 56 C ${x(34)} 46 ${x(70)} 56 ${x(68)} 86 C ${x(66)} 112 ${x(30)} 120 ${x(6)} 104`;
+            case '6': return `M ${x(64)} 14 C ${x(22)} 20 ${x(0)} 56 ${x(4)} 88 C ${x(8)} 114 ${x(40)} 118 ${x(58)} 102 C ${x(74)} 86 ${x(68)} 58 ${x(44)} 54 C ${x(24)} 52 ${x(12)} 64 ${x(8)} 78`;
+            case '7': return `M ${x(4)} 26 C ${x(24)} 12 ${x(52)} 20 ${x(72)} 16 C ${x(52)} 48 ${x(34)} 80 ${x(22)} 114`;
+            case '8': return `M ${x(38)} 14 C ${x(8)} 14 ${x(6)} 46 ${x(36)} 60 C ${x(70)} 74 ${x(68)} 114 ${x(34)} 114 C ${x(0)} 114 ${x(2)} 74 ${x(36)} 60 C ${x(66)} 46 ${x(64)} 14 ${x(38)} 14`;
+            case '9': return `M ${x(64)} 44 C ${x(62)} 16 ${x(30)} 12 ${x(12)} 28 C ${x(-2)} 44 ${x(6)} 70 ${x(30)} 72 C ${x(50)} 74 ${x(62)} 60 ${x(64)} 44 C ${x(66)} 80 ${x(44)} 108 ${x(8)} 114`;
+            default: return '';
+          }
+        };
+        const basePath = `M 44 54 C 18 52 14 16 54 14 C 88 12 92 46 66 70 C 46 88 28 98 16 110 C 48 96 86 120 138 116 C 172 114 190 94 190 62 M 156 14 C 112 18 96 52 104 88 C 110 112 138 118 160 112 M 130 22 C 168 12 194 38 190 72 C 186 102 162 118 132 116`;
+        const fullD = `${basePath} ${yStr.length===4 ? digitSvg(yStr[2], 200) + ' ' + digitSvg(yStr[3], 284) : ''}`;
+        yrBigEl.innerHTML = `<svg viewBox="0 0 368 128" height="31" style="overflow:visible;display:block;">
+          <defs>
+            <linearGradient id="gyrCallig" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${pal[2]}"/><stop offset="100%" stop-color="${pal[3]}"/></linearGradient>
+            <clipPath id="czCallig"><ellipse cx="146" cy="65" rx="30" ry="38"/></clipPath>
+          </defs>
+          <path d="${fullD}" fill="none" stroke="${pal[0]}" stroke-width="32.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="${fullD}" fill="none" stroke="${pal[1]}" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="${fullD}" fill="none" stroke="url(#gyrCallig)" stroke-width="19.8" stroke-linecap="round" stroke-linejoin="round"/>
+          <ellipse cx="146" cy="65" rx="31" ry="39" fill="#3E051A"/>
+          <image href="${mSrc}" x="111" y="30" width="70" height="70" clip-path="url(#czCallig)" preserveAspectRatio="xMidYMid meet"/>
+        </svg>`;
+        }
+      }
+      document.getElementById('bloc-month-year').textContent = VI_MONTHS[m] || `THÁNG ${m}`;
+      const mEnEl = document.getElementById('bloc-month-en');
+      if (mEnEl) mEnEl.textContent = EN_MONTHS[m] || '';
+
+      const wkEl = document.getElementById('st-weekday');
+      wkEl.textContent = WEEKDAYS_FULL[dt.getDay()].toUpperCase();
+      wkEl.style.color = '#ffffff';
+
+      function getNationalDayAdjJS(yr) {
+        const sep2Dow = new Date(yr, 8, 2).getDay(); // 0=Sun..6=Sat
+        return (sep2Dow === 4 || sep2Dow === 5 || sep2Dow === 6) ? 3 : 1;
+      }
+      function isRedDayJS(dateObj, lObj) {
+        const sd = dateObj.getDate();
+        const sm = dateObj.getMonth() + 1;
+        const sy = dateObj.getFullYear();
+        const dow = dateObj.getDay();
+        if (dow === 0) return true;
+        const adjSep = getNationalDayAdjJS(sy);
+        if ((sd === 1 && sm === 1) || (sd === 30 && sm === 4) || (sd === 1 && sm === 5)
+            || (sd === 27 && sm === 7) || (sm === 9 && (sd === 2 || sd === adjSep)) || (sd === 24 && sm === 11)) return true;
+        if (!lObj.leap && lObj.month === 1 && lObj.day >= 1 && lObj.day <= 5) return true;
+        if (!lObj.leap && lObj.month === 3 && lObj.day === 10) return true;
+        // Automatic Giao thừa (29/12 AL in short Chạp years, 30/12 AL in full Chạp years)
+        if (lObj.month === 12 && lObj.day >= 29) {
+          const nextDt = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate() + 1);
+          const nextL = convertSolar2Lunar(nextDt.getDate(), nextDt.getMonth() + 1, nextDt.getFullYear());
+          if (!nextL.leap && nextL.month === 1 && nextL.day === 1) return true;
+        }
+        return false;
+      }
+      const isRed = isRedDayJS(dt, lunar);
+      const dayColor = isRed ? '#C62828' : acc;
+      if (wkEl) wkEl.style.background = isRed ? '#C62828' : 'rgba(255,255,255,0.24)';
+
+      const dayStr = String(d).padStart(2, '0');
+      const solarEl = document.getElementById('st-solar');
+      solarEl.textContent = dayStr;
+      solarEl.style.color = dayColor;
+      const appIconDay = document.getElementById('app-icon-day');
+      if (appIconDay) appIconDay.textContent = dayStr;
+      const drwIconDay = document.getElementById('drawer-icon-day');
+      if (drwIconDay) drwIconDay.textContent = dayStr;
+
+      document.getElementById('st-lunar-text').textContent = String(lunar.day);
+      document.getElementById('st-lunar-year').textContent = `Năm ${getCanChiYear(lunar.year)}`;
+      const lmEl = document.getElementById('st-lunar-month-label');
+      if (lmEl) {
+        lmEl.textContent = (lunar.month === 1 ? 'THÁNG GIÊNG' : (lunar.month === 12 ? 'THÁNG CHẠP' : `THÁNG ${lunar.month}`)) + (lunar.leap ? ' (N)' : '');
+      }
+
+      const ccEl = document.getElementById('st-canchi');
+      ccEl.textContent = `NGÀY ${getCanChiDay(lunar.jd).toUpperCase()}`;
+      const lhEl = document.getElementById('st-lunar-hour');
+      if (lhEl) {
+        const chiH = ['TÝ','SỬU','DẦN','MÃO','THÌN','TỴ','NGỌ','MÙI','THÂN','DẬU','TUẤT','HỢI'];
+        const curChi = chiH[Math.floor(((new Date().getHours() + 1) % 24) / 2)];
+        lhEl.textContent = `GIỜ ${curChi}`;
+      }
+      ccEl.classList.toggle('hidden', !state.showCanChi);
+
+      const ccWrapEl = document.getElementById('st-canchi-wrap');
+      if (ccWrapEl) ccWrapEl.classList.toggle('hidden', !state.showCanChi);
+
+      // Build mini week strip directly under solar day (NO "Lịch Xuân Phương Nam")
+      const wkStrip = document.getElementById('st-week-strip');
+      if (wkStrip) {
+        const dow = dt.getDay();
+        const monOffset = (dow === 0) ? -6 : (1 - dow);
+        const mon = new Date(dt.getFullYear(), dt.getMonth(), dt.getDate() + monOffset);
+        const startOfYear = new Date(dt.getFullYear(), 0, 1);
+        const dayOfYr = Math.floor((dt - startOfYear) / 86400000) + 1;
+        const wkNum = Math.ceil((dayOfYr + ((startOfYear.getDay() + 6) % 7)) / 7);
+        const sDays = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
+        let wkHtml = `<div class="rounded px-0.5 py-0.5 text-white flex flex-col items-center justify-center" style="background:${acc}">
+          <div class="text-[6px] font-extrabold leading-none whitespace-nowrap">TUẦN</div>
+          <div class="text-[9.5px] font-black leading-tight whitespace-nowrap">${wkNum}</div>
+        </div>`;
+        for (let i = 0; i < 7; i++) {
+          const cur = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + i);
+          const isTd = cur.getFullYear() === dt.getFullYear() && cur.getMonth() === dt.getMonth() && cur.getDate() === dt.getDate();
+          const curLunar = convertSolar2Lunar(cur.getDate(), cur.getMonth() + 1, cur.getFullYear());
+          const isCurRed = isRedDayJS(cur, curLunar);
+          const col = isCurRed ? '#C62828' : (isTd ? dayColor : '#1E293B');
+          const bg = isTd ? (isCurRed ? 'rgba(220,38,38,0.14)' : 'rgba(219,39,119,0.14)') : 'transparent';
+          wkHtml += `<div class="rounded py-0.5 flex flex-col justify-center" style="background:${bg}">
+            <div class="text-[6.5px] font-bold leading-none" style="color:${isCurRed ? '#C62828' : (isTd ? dayColor : '#64748B')}">${sDays[i]}</div>
+            <div class="text-[9.5px] ${isTd ? 'font-black' : 'font-bold'} leading-tight" style="color:${col}">${cur.getDate()}</div>
+          </div>`;
+        }
+        wkHtml += `<div class="rounded px-0.5 py-0.5 text-white flex flex-col justify-center overflow-hidden" style="background:#0284c7">
+          <div class="text-[6px] font-extrabold leading-none whitespace-nowrap">NGÀY</div>
+          <div class="text-[8.5px] font-black leading-tight tracking-tighter">${dayOfYr}</div>
+        </div>`;
+        wkStrip.innerHTML = wkHtml;
+      }
+
+      const hdEl = document.getElementById('st-hoangdao-mini');
+      const hdItems = String(getHoangDaoHours(lunar.jd) || '').split(',').map(x => x.trim().split(' ')[0].toUpperCase()).filter(Boolean);
+      const hdHalf = Math.ceil(hdItems.length / 2);
+      const hdL1 = hdItems.slice(0, hdHalf).join(' • ');
+      const hdL2 = hdItems.slice(hdHalf).join(' • ');
+      hdEl.innerHTML = `<div class="tracking-wider" style="color:#6B5B58">GIỜ HOÀNG ĐẠO</div><div>${hdL1}</div>${hdL2 ? `<div>${hdL2}</div>` : ''}`;
+      hdEl.classList.toggle('hidden', !state.showCanChi);
+
+      const hol = getHoliday(d, m, y, lunar);
+      const holEl = document.getElementById('st-holiday-mini');
+      if (hol) {
+        holEl.textContent = `✨ ${hol}`;
+        holEl.classList.remove('hidden');
+      } else {
+        holEl.classList.add('hidden');
+      }
+
+      function getSpecialDayNameJS(dateObj, lObj) {
+        const sd = dateObj.getDate();
+        const sm = dateObj.getMonth() + 1;
+        const dow = dateObj.getDay();
+        let lunarEv = '';
+        if (lObj && !lObj.leap) {
+          if (lObj.month === 1 && lObj.day === 1) lunarEv = 'MÙNG 1 TẾT NGUYÊN ĐÁN';
+          else if (lObj.month === 1 && lObj.day === 2) lunarEv = 'MÙNG 2 TẾT NGUYÊN ĐÁN';
+          else if (lObj.month === 1 && lObj.day === 3) lunarEv = 'MÙNG 3 TẾT NGUYÊN ĐÁN';
+          else if (lObj.month === 1 && lObj.day === 15) lunarEv = 'TẾT NGUYÊN TIÊU (RẰM THÁNG GIÊNG)';
+          else if (lObj.month === 3 && lObj.day === 3) lunarEv = 'TẾT HÀN THỰC (03/03 ÂM LỊCH)';
+          else if (lObj.month === 3 && lObj.day === 10) lunarEv = 'GIỖ TỔ HÙNG VƯƠNG (10/03 ÂM LỊCH)';
+          else if (lObj.month === 4 && lObj.day === 15) lunarEv = 'LỄ PHẬT ĐẢN (RẰM THÁNG TƯ ÂM LỊCH)';
+          else if (lObj.month === 5 && lObj.day === 5) lunarEv = 'TẾT ĐOAN NGỌ (05/05 ÂM LỊCH)';
+          else if (lObj.month === 7 && lObj.day === 15) lunarEv = 'LỄ VU LAN BÁO HIẾU (RẰM THÁNG BẢY ÂM LỊCH)';
+          else if (lObj.month === 8 && lObj.day === 15) lunarEv = 'TẾT TRUNG THU (RẰM THÁNG TÁM ÂM LỊCH)';
+          else if (lObj.month === 9 && lObj.day === 9) lunarEv = 'TẾT TRÙNG CỬU (09/09 ÂM LỊCH)';
+          else if (lObj.month === 10 && lObj.day === 10) lunarEv = 'TẾT CƠM MỚI (10/10 ÂM LỊCH)';
+          else if (lObj.month === 12 && lObj.day === 23) lunarEv = 'ÔNG CÔNG, ÔNG TÁO CHẦU TRỜI (23/12 ÂM LỊCH)';
+          else if (lObj.month === 12 && lObj.day >= 29) {
+            const nextDt = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate() + 1);
+            const nextL = convertSolar2Lunar(nextDt.getDate(), nextDt.getMonth() + 1, nextDt.getFullYear());
+            if (!nextL.leap && nextL.month === 1 && nextL.day === 1) lunarEv = 'ĐÊM GIAO THỪA (TẤT NIÊN)';
+          }
+        }
+        const map = {
+          '1/1': 'TẾT DƯƠNG LỊCH',
+          '6/1': 'NGÀY TỔNG TUYỂN CỬ ĐẦU TIÊN BẦU QUỐC HỘI VIỆT NAM (06/01/1946)',
+          '9/1': 'NGÀY TRUYỀN THỐNG HỌC SINH, SINH VIÊN VIỆT NAM (09/01/1950)',
+          '3/2': 'NGÀY THÀNH LẬP ĐẢNG CỘNG SẢN VIỆT NAM (03/02/1930)',
+          '14/2': 'NGÀY LỄ TÌNH NHÂN (VALENTINE)',
+          '27/2': 'NGÀY THẦY THUỐC VIỆT NAM (27/02/1955)',
+          '3/3': 'NGÀY TRUYỀN THỐNG BỘ ĐỘI BIÊN PHÒNG (03/03/1959)\nNGÀY BIÊN PHÒNG TOÀN DÂN (03/03/1989)',
+          '8/3': 'NGÀY QUỐC TẾ PHỤ NỮ (08/03/1910)',
+          '20/3': 'NGÀY QUỐC TẾ HẠNH PHÚC (20/03/2013)',
+          '26/3': 'NGÀY THÀNH LẬP ĐOÀN TNCS HỒ CHÍ MINH (26/03/1931)',
+          '27/3': 'NGÀY THỂ THAO VIỆT NAM (27/03/1946)',
+          '28/3': 'NGÀY TRUYỀN THỐNG DÂN QUÂN TỰ VỆ (28/03/1935)',
+          '7/4': 'NGÀY SỨC KHỎE THẾ GIỚI (07/04/1948)',
+          '21/4': 'NGÀY SÁCH VÀ VĂN HÓA ĐỌC VIỆT NAM (21/04/2014)',
+          '22/4': 'NGÀY TRÁI ĐẤT (22/04/1970)',
+          '30/4': 'NGÀY GIẢI PHÓNG MIỀN NAM, THỐNG NHẤT ĐẤT NƯỚC (30/04/1975)',
+          '1/5': 'NGÀY QUỐC TẾ LAO ĐỘNG (01/05/1886)',
+          '7/5': 'NGÀY CHIẾN THẮNG ĐIỆN BIÊN PHỦ (07/05/1954)',
+          '15/5': 'NGÀY THÀNH LẬP ĐỘI TNTP HỒ CHÍ MINH (15/05/1941)',
+          '19/5': 'NGÀY SINH CHỦ TỊCH HỒ CHÍ MINH (19/05/1890)',
+          '1/6': 'NGÀY QUỐC TẾ THIẾU NHI (01/06/1950)',
+          '5/6': 'NGÀY BÁC HỒ RA ĐI TÌM ĐƯỜNG CỨU NƯỚC (05/06/1911)\nNGÀY MÔI TRƯỜNG THẾ GIỚI (05/06/1972)',
+          '21/6': 'NGÀY BÁO CHÍ CÁCH MẠNG VIỆT NAM (21/06/1925)',
+          '28/6': 'NGÀY GIA ĐÌNH VIỆT NAM (28/06/2001)',
+          '11/7': 'NGÀY DÂN SỐ THẾ GIỚI (11/07/1987)',
+          '27/7': 'NGÀY THƯƠNG BINH - LIỆT SĨ (27/07/1947)',
+          '28/7': 'NGÀY THÀNH LẬP CÔNG ĐOÀN VIỆT NAM (28/07/1929)',
+          '19/8': 'NGÀY CÁCH MẠNG THÁNG TÁM THÀNH CÔNG (19/08/1945)\nNGÀY TRUYỀN THỐNG CÔNG AN NHÂN DÂN VIỆT NAM (19/08/1945)',
+          '2/9': 'NGÀY QUỐC KHÁNH NƯỚC CHXHCN VIỆT NAM (02/09/1945)',
+          '10/9': 'NGÀY THÀNH LẬP MẶT TRẬN TỔ QUỐC VIỆT NAM (10/09/1955)',
+          '1/10': 'NGÀY QUỐC TẾ NGƯỜI CAO TUỔI (01/10/1991)',
+          '10/10': 'NGÀY GIẢI PHÓNG THỦ ĐÔ (10/10/1954)\nNGÀY CHUYỂN ĐỔI SỐ QUỐC GIA (10/10/2022)',
+          '13/10': 'NGÀY DOANH NHÂN VIỆT NAM (13/10/2004)',
+          '14/10': 'NGÀY THÀNH LẬP HỘI NÔNG DÂN VIỆT NAM (14/10/1930)',
+          '15/10': 'NGÀY TRUYỀN THỐNG HỘI LIÊN HIỆP THANH NIÊN VIỆT NAM (15/10/1956)',
+          '20/10': 'NGÀY THÀNH LẬP HỘI LIÊN HIỆP PHỤ NỮ VIỆT NAM (20/10/1930)\nNGÀY PHỤ NỮ VIỆT NAM',
+          '9/11': 'NGÀY PHÁP LUẬT NƯỚC CHXHCN VIỆT NAM (09/11/1946)',
+          '18/11': 'NGÀY TRUYỀN THỐNG MẶT TRẬN TỔ QUỐC VIỆT NAM (18/11/1930)\nNGÀY HỘI ĐẠI ĐOÀN KẾT TOÀN DÂN TỘC',
+          '20/11': 'NGÀY NHÀ GIÁO VIỆT NAM (20/11/1982)',
+          '23/11': 'NGÀY DI SẢN VĂN HÓA VIỆT NAM (23/11/2005)\nNGÀY THÀNH LẬP HỘI CHỮ THẬP ĐỎ VIỆT NAM (23/11/1946)',
+          '24/11': 'NGÀY VĂN HÓA VIỆT NAM (24/11/1946)',
+          '1/12': 'NGÀY THẾ GIỚI PHÒNG CHỐNG AIDS (01/12/1988)',
+          '6/12': 'NGÀY THÀNH LẬP HỘI CỰU CHIẾN BINH VIỆT NAM (06/12/1989)',
+          '19/12': 'NGÀY TOÀN QUỐC KHÁNG CHIẾN (19/12/1946)',
+          '22/12': 'NGÀY THÀNH LẬP QUÂN ĐỘI NHÂN DÂN VIỆT NAM (22/12/1944)\nNGÀY HỘI QUỐC PHÒNG TOÀN DÂN (22/12/1989)',
+          '24/12': 'ĐÊM GIÁNG SINH (NOEL)',
+          '25/12': 'LỄ GIÁNG SINH (NOEL)'
+        };
+        let solarEv = map[`${sd}/${sm}`] || '';
+        if (!solarEv && sm === 9 && sd === getNationalDayAdjJS(dateObj.getFullYear())) {
+          solarEv = 'NGHỈ LỄ QUỐC KHÁNH NƯỚC CHXHCN VIỆT NAM (02/09)';
+        } else if (!solarEv && sm === 5 && dow === 0 && sd >= 8 && sd <= 14) {
+          solarEv = "NGÀY CỦA MẸ (MOTHER'S DAY)";
+        } else if (!solarEv && sm === 6 && dow === 0 && sd >= 15 && sd <= 21) {
+          solarEv = "NGÀY CỦA CHA (FATHER'S DAY)";
+        }
+        if (lunarEv && solarEv) {
+          return lunarEv + '\n' + solarEv.split('\n')[0];
+        }
+        return lunarEv || solarEv;
+      }
+      const spDayName = getSpecialDayNameJS(dt, lunar);
+      state.isSpecialDay = !!spDayName;
+      const qEl = document.getElementById('st-quote-text');
+      if (qEl) {
+        if (spDayName) {
+          const spLines = spDayName.split('\n');
+          const maxLen = Math.max(...spLines.map(s => s.length));
+          qEl.innerHTML = spLines.map(ln => `<div class="leading-tight whitespace-nowrap tracking-[-0.02em]">${ln}</div>`).join('');
+          qEl.style.color = '#C62828';
+          qEl.style.fontStyle = 'normal';
+          qEl.style.fontWeight = '800';
+          qEl.style.fontSize = maxLen > 50 ? '7.8px' : (maxLen > 40 ? '8.5px' : (spLines.length >= 2 ? '9px' : '9.8px'));
+        } else {
+          qEl.textContent = `“${getCurrentQuote()}”`;
+          qEl.style.color = '#5C343A';
+          qEl.style.fontStyle = 'italic';
+          qEl.style.fontWeight = '600';
+          qEl.style.fontSize = '';
+        }
+      }
+
+      if (window.AndroidBridge && window.syncAndroidWeather) { window.syncAndroidWeather(); } else { document.getElementById('st-city').textContent = city.name; }
+      if (!window.AndroidBridge) {
+        document.getElementById('st-wx-icon').textContent = info.icon;
+        document.getElementById('st-wx-temp').textContent = `${wx.temp}°`;
+        document.getElementById('st-wx-desc').textContent = info.desc;
+        document.getElementById('st-wx-meta').textContent = `${wx.min}°/${wx.max}° • Ẩm ${wx.humidity}%`;
+      }
+
+      // Integrated 3-day compact forecast badges (date only: dd/mm)
+      if (window.AndroidBridge) { return; }
+      const fDays = wx.daily.slice(1, 4);
+      document.getElementById('top-forecast-strip').innerHTML = fDays.map(day => {
+        const di = mapWmo(day.code);
+        return `
+          <div class="text-center px-1.5 py-0.5 rounded-lg bg-amber-900/[0.06] leading-tight min-w-[34px]">
+            <div class="text-[8.5px] font-bold" style="color:#6B5B58">${day.date}</div>
+            <div class="text-xs leading-none my-0.5">${di.icon}</div>
+            <div class="text-[9px] font-extrabold" style="color:#1E3A5F">${day.max}°</div>
+          </div>
+        `;
+      }).join('');
+
+      const expFull = document.getElementById('btn-export-full-wp');
+      if (expFull) expFull.style.background = acc;
+
+      // Bottom Curved Dock Cradle for 5 App Icons
+      const cradle = document.getElementById('bottom-dock-cradle');
+      cradle.classList.remove('soft-mist', 'hidden-cradle');
+      if (state.bottomMode === 'mist') cradle.classList.add('soft-mist');
+      else if (state.bottomMode === 'none') cradle.classList.add('hidden-cradle');
+
+      document.getElementById('sample-icons-row').classList.toggle('hidden', !state.showSampleIcons);
+      document.getElementById('cradle-empty-hint').classList.toggle('hidden', state.showSampleIcons);
+      document.getElementById('nav-bar-hint').classList.toggle('opacity-0', !state.showSampleIcons);
+    }
+
+
+    // =========================================================================
+    // 3C. AUTO-DISAPPEARING SCREEN NOTE ENGINE
+    // =========================================================================
+    function hideScreenNotePopup() {
+      const box = document.getElementById('screen-note-popup');
+      if (box) box.classList.add('note-hidden');
+      if (noteHideTimer) { clearTimeout(noteHideTimer); noteHideTimer = null; }
+      if (noteAnimFrame) { cancelAnimationFrame(noteAnimFrame); noteAnimFrame = null; }
+    }
+
+    function showScreenNotePopup(noteObj) {
+      const activeNotes = state.notes.filter(n => n.active);
+      const target = noteObj || (activeNotes.length ? activeNotes[state.noteCursor % activeNotes.length] : null);
+      if (!target) return;
+      if (!noteObj && activeNotes.length) {
+        state.noteCursor = (state.noteCursor + 1) % activeNotes.length;
+      }
+
+      const box = document.getElementById('screen-note-popup');
+      document.getElementById('popup-note-badge').textContent = target.tag || '📌';
+      document.getElementById('popup-note-time').textContent = target.time ? `• ${target.time}` : '';
+      document.getElementById('popup-note-text').textContent = target.text;
+      const bar = document.getElementById('popup-note-progress');
+      bar.style.background = state.accent;
+      bar.style.width = '100%';
+
+      box.classList.remove('note-hidden');
+
+      if (noteHideTimer) clearTimeout(noteHideTimer);
+      if (noteAnimFrame) cancelAnimationFrame(noteAnimFrame);
+
+      const durMs = (state.noteDurationSec || 8) * 1000;
+      const startTs = performance.now();
+
+      function tick(nowTs) {
+        const elapsed = nowTs - startTs;
+        const pct = Math.max(0, 100 - (elapsed / durMs) * 100);
+        bar.style.width = `${pct}%`;
+        if (elapsed < durMs) {
+          noteAnimFrame = requestAnimationFrame(tick);
+        }
+      }
+      noteAnimFrame = requestAnimationFrame(tick);
+
+      noteHideTimer = setTimeout(() => {
+        hideScreenNotePopup();
+      }, durMs);
+    }
+
+    function startNoteLoopScheduler() {
+      if (noteLoopTimer) { clearInterval(noteLoopTimer); noteLoopTimer = null; }
+      if (state.noteLoopMode === 'off') {
+        hideScreenNotePopup();
+        return;
+      }
+      // Show initial note shortly after load
+      setTimeout(() => {
+        if (state.noteLoopMode !== 'off') showScreenNotePopup();
+      }, 900);
+
+      if (state.noteLoopMode === 'loop') {
+        const intervalMs = Math.max((state.noteDurationSec + 6) * 1000, 20000);
+        noteLoopTimer = setInterval(() => {
+          showScreenNotePopup();
+        }, intervalMs);
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+
+    function renderDrawerNotes() {
+      const container = document.getElementById('notes-list-container');
+      if (!container) return;
+      if (!state.notes.length) {
+        container.innerHTML = '<p class="text-xs text-slate-400 text-center py-4">Chưa có ghi chú nào. Hãy thêm ghi chú ở trên!</p>';
+        return;
+      }
+      container.innerHTML = state.notes.map(n => `
+        <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-white/5 border border-white/10">
+          <button type="button" data-toggle-note="${n.id}" class="flex items-center gap-2 text-left flex-1 min-w-0">
+            <span class="w-4 h-4 rounded-md border flex items-center justify-center shrink-0 ${n.active ? 'bg-pink-500 border-pink-400 text-white' : 'border-slate-500'}">
+              ${n.active ? '✓' : ''}
+            </span>
+            <div class="min-w-0 flex-1">
+              <div class="text-xs font-medium truncate ${n.active ? 'text-white' : 'text-slate-400 line-through'}">${n.tag || '📌'} ${escapeHtml(n.text)}</div>
+              ${n.time ? `<div class="text-[10px] font-mono text-slate-400">${n.time}</div>` : ''}
+            </div>
+          </button>
+          <div class="flex items-center gap-1 shrink-0">
+            <button type="button" data-play-note="${n.id}" title="Hiện ghi chú này ngay" class="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[10px] font-semibold text-pink-300">Hiện</button>
+            <button type="button" data-del-note="${n.id}" title="Xóa" class="p-1 rounded-lg text-slate-400 hover:text-rose-400">✕</button>
+          </div>
+        </div>
+      `).join('');
+
+      container.querySelectorAll('[data-toggle-note]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = btn.getAttribute('data-toggle-note');
+          const item = state.notes.find(x => x.id === id);
+          if (item) {
+            item.active = !item.active;
+            saveNotes();
+            renderDrawerNotes();
+          }
+        });
+      });
+      container.querySelectorAll('[data-play-note]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = btn.getAttribute('data-play-note');
+          const item = state.notes.find(x => x.id === id);
+          if (item) {
+            closeDrawer();
+            showScreenNotePopup(item);
+          }
+        });
+      });
+      container.querySelectorAll('[data-del-note]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = btn.getAttribute('data-del-note');
+          state.notes = state.notes.filter(x => x.id !== id);
+          saveNotes();
+          renderDrawerNotes();
+          showToast('Đã xóa ghi chú');
+        });
+      });
+    }
+
+    // =========================================================================
+    // 4. DRAWER RENDERERS (CALENDAR, WEATHER, WIDGET CUSTOMIZER)
+    // =========================================================================
+    function renderDrawerTabs() {
+      const tabs = ['calendar', 'notes', 'weather', 'widget'];
+      tabs.forEach(t => {
+        const btn = document.getElementById(`dtab-${t}`);
+        const panel = document.getElementById(`dpanel-${t}`);
+        const act = state.drawerTab === t;
+        btn.style.background = act ? state.accent : 'transparent';
+        btn.style.color = act ? '#ffffff' : '#5B5250';
+        panel.classList.toggle('hidden', !act);
+      });
+      const dBody = document.getElementById('drawer-body');
+      if (dBody) {
+        const isW = state.drawerTab === 'weather';
+        dBody.className = isW
+          ? 'p-0 overflow-y-auto flex-1 flex flex-col'
+          : 'p-4 sm:p-5 overflow-y-auto space-y-4 flex-1';
+      }
+
+      document.querySelectorAll('.ndur-btn').forEach(btn => {
+        const act = Number(btn.getAttribute('data-note-dur')) === state.noteDurationSec;
+        btn.style.borderColor = act ? state.accent : '';
+        btn.style.background = act ? `${state.accent}33` : '';
+        btn.classList.toggle('text-white', act);
+        btn.classList.toggle('text-slate-300', !act);
+        btn.classList.toggle('bg-white/5', !act);
+        btn.classList.toggle('border-white/10', !act);
+      });
+
+      document.querySelectorAll('.nloop-btn').forEach(btn => {
+        const act = btn.getAttribute('data-note-loop') === state.noteLoopMode;
+        btn.style.borderColor = act ? state.accent : '';
+        btn.style.background = act ? `${state.accent}33` : '';
+        btn.classList.toggle('text-white', act);
+        btn.classList.toggle('text-slate-300', !act);
+        btn.classList.toggle('bg-white/5', !act);
+        btn.classList.toggle('border-white/10', !act);
+      });
+
+      document.querySelectorAll('.qmode-btn').forEach(btn => {
+        const act = btn.getAttribute('data-quote-mode') === state.quoteMode;
+        btn.style.borderColor = act ? state.accent : '';
+        btn.style.background = act ? `${state.accent}33` : '';
+        btn.classList.toggle('text-white', act);
+        btn.classList.toggle('text-slate-300', !act);
+        btn.classList.toggle('bg-white/5', !act);
+        btn.classList.toggle('border-white/10', !act);
+      });
+
+      document.querySelectorAll('.qmode-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.quoteMode = btn.getAttribute('data-quote-mode');
+          if (state.quoteMode === 'daily') {
+            state.quoteIndex = (state.selected.d - 1) % BLOC_QUOTES.length;
+            renderStandbyScreen();
+          }
+          startQuoteAutoRotation();
+          renderDrawerTabs();
+          const map = { '8s': 'Tự đổi mỗi 8 giây', '30s': 'Tự đổi mỗi 30 giây', daily: 'Đổi theo từng ngày' };
+          showToast(`Châm ngôn: ${map[state.quoteMode]}`);
+        });
+      });
+
+      document.querySelectorAll('.tone-btn').forEach(btn => {
+        const act = btn.getAttribute('data-bg-tone') === state.bgTone;
+        btn.style.borderColor = act ? state.accent : '';
+        btn.style.background = act ? `${state.accent}33` : '';
+        btn.classList.toggle('text-white', act);
+        btn.classList.toggle('text-slate-300', !act);
+        btn.classList.toggle('bg-white/5', !act);
+        btn.classList.toggle('border-white/10', !act);
+      });
+
+      document.querySelectorAll('.tone-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.bgTone = btn.getAttribute('data-bg-tone');
+          renderStandbyScreen();
+          renderDrawerTabs();
+        });
+      });
+
+      document.querySelectorAll('.bmode-btn').forEach(btn => {
+        const act = btn.getAttribute('data-bottom-mode') === state.bottomMode;
+        btn.style.borderColor = act ? state.accent : '';
+        btn.style.background = act ? `${state.accent}26` : '';
+        btn.classList.toggle('text-white', act);
+        btn.classList.toggle('text-slate-400', !act);
+        btn.classList.toggle('bg-white/5', !act);
+        btn.classList.toggle('border-white/10', !act);
+      });
+
+      const swEl = document.getElementById('widget-accent-list');
+      swEl.innerHTML = ACCENTS.map(a => {
+        const act = a.hex.toLowerCase() === state.accent.toLowerCase();
+        return `
+          <button type="button" data-acc="${a.hex}" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-xs font-medium transition ${act ? 'bg-white/15 border-white/40 text-white' : 'bg-white/5 border-white/10 text-slate-400'}">
+            <span class="w-3.5 h-3.5 rounded-full" style="background:${a.hex}"></span>
+            <span>${a.name}</span>
+          </button>
+        `;
+      }).join('');
+      swEl.querySelectorAll('[data-acc]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.accent = btn.getAttribute('data-acc');
+          renderStandbyScreen();
+          renderDrawerTabs();
+        });
+      });
+    }
+
+    function renderDrawerCalendar() {
+      const y = state.viewYear, m = state.viewMonth;
+      const daysInMonth = new Date(y, m, 0).getDate();
+      const firstLunar = convertSolar2Lunar(1, m, y);
+      const lastLunar = convertSolar2Lunar(daysInMonth, m, y);
+      document.getElementById('cal-month-heading').textContent = `Tháng ${m}, ${y}`;
+      document.getElementById('cal-lunar-subtitle').textContent = firstLunar.month === lastLunar.month
+        ? `Tháng ${firstLunar.month} ÂL • ${getCanChiYear(firstLunar.year)}`
+        : `Tháng ${firstLunar.month}–${lastLunar.month} ÂL • ${getCanChiYear(lastLunar.year)}`;
+
+      const wkLabels = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
+      document.getElementById('cal-weekdays').innerHTML = wkLabels.map(l =>
+        `<div class="${l === 'CN' ? 'text-rose-400' : 'text-slate-400'}">${l}</div>`
+      ).join('');
+
+      const firstDow = new Date(y, m - 1, 1).getDay();
+      const offset = firstDow === 0 ? 6 : firstDow - 1;
+      const prevDays = new Date(y, m - 1, 0).getDate();
+      const cells = [];
+      for (let i = offset - 1; i >= 0; i--) {
+        const pm = m === 1 ? 12 : m - 1, py = m === 1 ? y - 1 : y;
+        cells.push({ d: prevDays - i, m: pm, y: py, outside: true });
+      }
+      for (let d = 1; d <= daysInMonth; d++) cells.push({ d, m, y, outside: false });
+      const total = cells.length <= 35 ? 35 : 42;
+      let nd = 1;
+      while (cells.length < total) {
+        const nm = m === 12 ? 1 : m + 1, ny = m === 12 ? y + 1 : y;
+        cells.push({ d: nd++, m: nm, y: ny, outside: true });
+      }
+
+      const grid = document.getElementById('cal-grid');
+      grid.innerHTML = cells.map(c => {
+        const l = convertSolar2Lunar(c.d, c.m, c.y);
+        const hol = getHoliday(c.d, c.m, c.y, l);
+        const isToday = c.d === TODAY.d && c.m === TODAY.m && c.y === TODAY.y;
+        const isSel = c.d === state.selected.d && c.m === state.selected.m && c.y === state.selected.y;
+        const isSun = new Date(c.y, c.m - 1, c.d).getDay() === 0;
+        const isSp = l.day === 1 || l.day === 15;
+        return `
+          <button type="button" data-cy="${c.y}" data-cm="${c.m}" data-cd="${c.d}"
+            class="rounded-xl p-1.5 border flex flex-col items-center justify-center min-h-[48px] transition ${c.outside ? 'opacity-30' : ''} ${isSel ? 'border-2' : 'bg-white/5 border-white/10 hover:bg-white/10'}"
+            style="${isSel ? `border-color:${state.accent};background:${state.accent}26;` : ''}">
+            <span class="text-xs sm:text-sm font-bold leading-none ${isToday ? 'text-sky-300' : (isSun ? 'text-rose-400' : 'text-white')}">${c.d}</span>
+            <span class="text-[9px] mt-0.5 ${isSp ? 'text-amber-300 font-semibold' : 'text-slate-400'}">${l.day === 1 ? `${l.day}/${l.month}` : l.day}</span>
+            ${hol ? '<span class="w-1.5 h-1.5 rounded-full bg-rose-400 mt-0.5"></span>' : ''}
+          </button>
+        `;
+      }).join('');
+
+      grid.querySelectorAll('[data-cd]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.selected = {
+            d: Number(btn.getAttribute('data-cd')),
+            m: Number(btn.getAttribute('data-cm')),
+            y: Number(btn.getAttribute('data-cy'))
+          };
+          state.viewMonth = state.selected.m;
+          state.viewYear = state.selected.y;
+          renderStandbyScreen();
+          renderDrawerCalendar();
+        });
+      });
+
+      const s = state.selected;
+      const sdt = new Date(s.y, s.m - 1, s.d);
+      const sl = convertSolar2Lunar(s.d, s.m, s.y);
+      const shol = getHoliday(s.d, s.m, s.y, sl);
+      document.getElementById('quick-date-picker').value = `${s.y}-${String(s.m).padStart(2, '0')}-${String(s.d).padStart(2, '0')}`;
+      document.getElementById('d-sel-solar').textContent = `${WEEKDAYS_FULL[sdt.getDay()]}, ${String(s.d).padStart(2, '0')}/${String(s.m).padStart(2, '0')}/${s.y}`;
+      document.getElementById('d-sel-lunar').textContent = `${sl.day}/${sl.month}${sl.leap ? ' (Nhuận)' : ''} ÂL • ${getCanChiYear(sl.year)}`;
+      document.getElementById('d-sel-canchi').textContent = `Ngày ${getCanChiDay(sl.jd)} • Tháng ${getCanChiMonth(sl.month, sl.year)}`;
+      document.getElementById('d-sel-hd').textContent = `Giờ Hoàng Đạo: ${getHoangDaoHours(sl.jd)}`;
+      const hEl = document.getElementById('d-sel-holiday');
+      if (shol) { hEl.textContent = `✨ ${shol}`; hEl.classList.remove('hidden'); }
+      else { hEl.classList.add('hidden'); }
+    }
+
+    function renderDrawerWeather() {
+      const w = state.weather;
+      document.getElementById('wx-humidity').textContent = `${w.humidity}%`;
+      document.getElementById('wx-wind').textContent = `${w.wind} km/h`;
+      document.getElementById('wx-sunrise').textContent = w.sunrise;
+      document.getElementById('wx-sunset').textContent = w.sunset;
+
+      document.getElementById('wx-hourly-strip').innerHTML = w.hourly.map(h => {
+        const hi = mapWmo(h.code);
+        return `
+          <div class="rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 min-w-[68px] text-center shrink-0">
+            <div class="text-[10px] font-semibold text-slate-500">${h.time}</div>
+            <div class="text-lg my-0.5">${hi.icon}</div>
+            <div class="text-xs font-extrabold text-slate-800">${h.temp}°</div>
+            <div class="text-[9px] font-semibold text-sky-600">${h.pop}%💧</div>
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('wx-7day-list').innerHTML = w.daily.map((day, i) => {
+        const di = mapWmo(day.code);
+        return `
+          <div class="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+            <span class="font-semibold w-20 ${i === 0 ? 'text-pink-700' : 'text-slate-700'}">${day.date}</span>
+            <span class="text-base">${di.icon}</span>
+            <span class="text-sky-600 font-semibold w-12 text-center">💧${day.pop}%</span>
+            <span class="font-bold text-slate-800">${day.min}° / ${day.max}°</span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function fetchLiveWeather(notify = false) {
+      if (window.AndroidBridge) { if (notify) window.AndroidBridge.refreshGpsWeather(); window.syncAndroidWeather && window.syncAndroidWeather(); return; }
+      const city = CITIES[state.cityKey] || CITIES.bang_thanh;
+      const url = `https://api.open-meteo.com/v1/forecast?latitude=${city.lat}&longitude=${city.lon}&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m&hourly=temperature_2m,precipitation_probability,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,precipitation_probability_max&timezone=Asia%2FBangkok&forecast_days=7`;
+      try {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        if (!data || !data.current) throw new Error('Invalid');
+
+        const hourly = [];
+        if (data.hourly && data.hourly.time) {
+          const curH = Math.min(new Date().getHours(), Math.max(0, data.hourly.time.length - 8));
+          for (let i = curH; i < Math.min(curH + 8, data.hourly.time.length); i++) {
+            hourly.push({
+              time: data.hourly.time[i].slice(11, 16),
+              temp: Math.round(data.hourly.temperature_2m[i]),
+              code: Number(data.hourly.weather_code[i]),
+              pop: Math.round(data.hourly.precipitation_probability[i] || 0)
+            });
+          }
+        }
+        const daily = [];
+        if (data.daily && data.daily.time) {
+          for (let i = 0; i < data.daily.time.length; i++) {
+            const p = data.daily.time[i].split('-').map(Number);
+            daily.push({
+              date: `${String(p[2]).padStart(2, '0')}/${String(p[1]).padStart(2, '0')}`,
+              code: Number(data.daily.weather_code[i]),
+              min: Math.round(data.daily.temperature_2m_min[i]),
+              max: Math.round(data.daily.temperature_2m_max[i]),
+              pop: Math.round(data.daily.precipitation_probability_max[i] || 0)
+            });
+          }
+        }
+
+        state.weather = {
+          live: true,
+          temp: Math.round(data.current.temperature_2m),
+          min: daily.length ? daily[0].min : Math.round(data.current.temperature_2m) - 2,
+          max: daily.length ? daily[0].max : Math.round(data.current.temperature_2m) + 3,
+          humidity: Math.round(data.current.relative_humidity_2m),
+          wind: Number(Number(data.current.wind_speed_10m).toFixed(1)),
+          sunrise: data.daily && data.daily.sunrise && data.daily.sunrise[0] ? data.daily.sunrise[0].slice(11, 16) : '06:29',
+          sunset: data.daily && data.daily.sunset && data.daily.sunset[0] ? data.daily.sunset[0].slice(11, 16) : '17:15',
+          code: Number(data.current.weather_code),
+          hourly: hourly.length ? hourly : state.weather.hourly,
+          daily: daily.length ? daily : state.weather.daily
+        };
+        renderStandbyScreen();
+        renderDrawerWeather();
+        if (notify) showToast(`Đã cập nhật thời tiết ${city.short}: ${state.weather.temp}°C`);
+      } catch (e) {
+        if (notify) showToast('Đang hiển thị dữ liệu thời tiết dự phòng');
+      }
+    }
+
+    // =========================================================================
+    // 5. HIGH-RES QHD+ 1440x3120 WALLPAPER + TRANSPARENT WIDGET EXPORTER
+    // =========================================================================
+    function roundRectPath(ctx, x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
+    }
+
+    function drawCover(ctx, img, W, H) {
+      const ir = img.width / img.height, cr = W / H;
+      let sx = 0, sy = 0, sw = img.width, sh = img.height;
+      if (ir > cr) { sw = img.height * cr; sx = (img.width - sw) / 2; }
+      else { sh = img.width / cr; sy = (img.height - sh) / 2; }
+      ctx.drawImage(img, sx, sy, sw, sh, 0, 0, W, H);
+    }
+
+    function drawTopWidgetToCtx(ctx, x, y, w, h, s) {
+      const { d, m, y: yr } = state.selected;
+      const dt = new Date(yr, m - 1, d);
+      const lunar = convertSolar2Lunar(d, m, yr);
+      const wx = state.weather, info = mapWmo(wx.code);
+      const city = CITIES[state.cityKey] || CITIES.bang_thanh;
+      const acc = state.accent;
+
+      ctx.save();
+      // 3-layer un-torn paper stack behind the top sheet
+      if (state.glass) {
+        const layers = [
+          { inset: 36 * s, dy: 38 * s, fill: 'rgba(245, 233, 220, 0.44)', stroke: 'rgba(210, 175, 145, 0.40)' },
+          { inset: 24 * s, dy: 25 * s, fill: 'rgba(250, 241, 231, 0.54)', stroke: 'rgba(217, 184, 152, 0.48)' },
+          { inset: 12 * s, dy: 12 * s, fill: 'rgba(254, 248, 241, 0.64)', stroke: 'rgba(226, 195, 165, 0.58)' }
+        ];
+        layers.forEach(l => {
+          roundRectPath(ctx, x + l.inset, y + l.dy, w - l.inset * 2, h, 38 * s);
+          ctx.fillStyle = l.fill;
+          ctx.fill();
+          ctx.lineWidth = 2 * s;
+          ctx.strokeStyle = l.stroke;
+          ctx.stroke();
+        });
+
+        // Translucent blended main paper sheet (lets background blossoms shine softly through!)
+        roundRectPath(ctx, x, y, w, h, 38 * s);
+        const g = ctx.createLinearGradient(x, y, x, y + h);
+        g.addColorStop(0, 'rgba(255, 251, 246, 0.72)');
+        g.addColorStop(0.65, 'rgba(255, 246, 240, 0.60)');
+        g.addColorStop(1, 'rgba(255, 243, 238, 0.48)');
+        ctx.fillStyle = g;
+        ctx.fill();
+        ctx.lineWidth = 3 * s;
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.78)';
+        ctx.stroke();
+
+        // Clip inside sheet for header bar & subtle bottom-right page curl
+        ctx.save();
+        roundRectPath(ctx, x, y, w, h, 38 * s);
+        ctx.clip();
+
+        // Soft translucent binding bar
+        const barH = 86 * s;
+        const barG = ctx.createLinearGradient(x, y, x + w, y + barH);
+        barG.addColorStop(0, `${acc}d9`);
+        barG.addColorStop(1, 'rgba(136, 19, 55, 0.80)');
+        ctx.fillStyle = barG;
+        ctx.fillRect(x, y, w, barH);
+
+        // Subtle bottom-right curled corner hint
+        ctx.beginPath();
+        ctx.moveTo(x + w - 58 * s, y + h);
+        ctx.lineTo(x + w, y + h - 58 * s);
+        ctx.lineTo(x + w, y + h);
+        ctx.closePath();
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+        ctx.fill();
+
+        // Two golden brass rivets
+        [x + 68 * s, x + w - 68 * s].forEach(rxPos => {
+          ctx.beginPath();
+          ctx.arc(rxPos, y + barH / 2, 14 * s, 0, Math.PI * 2);
+          ctx.fillStyle = '#eab308';
+          ctx.fill();
+          ctx.lineWidth = 3 * s;
+          ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+          ctx.stroke();
+        });
+
+        // Header title
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#fef3c7';
+        ctx.font = `800 ${32 * s}px Inter, sans-serif`;
+        ctx.fillText(`THÁNG ${m}  •  ${yr}`, x + w / 2, y + 55 * s);
+
+        // Perforated tear line
+        ctx.setLineDash([12 * s, 10 * s]);
+        ctx.strokeStyle = 'rgba(148, 118, 86, 0.45)';
+        ctx.lineWidth = 3 * s;
+        ctx.beginPath();
+        ctx.moveTo(x + 24 * s, y + barH + 16 * s);
+        ctx.lineTo(x + w - 24 * s, y + barH + 16 * s);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+      }
+
+      // Vertical divider between Giant Solar Day and Lunar Info
+      const bodyTop = y + 125 * s;
+      const divX = x + w * 0.42;
+      ctx.strokeStyle = 'rgba(146, 64, 14, 0.16)';
+      ctx.lineWidth = 2.5 * s;
+      ctx.beginPath();
+      ctx.moveTo(divX, bodyTop + 12 * s);
+      ctx.lineTo(divX, bodyTop + 265 * s);
+      ctx.stroke();
+
+      // LEFT: GIANT SOLAR DAY NUMBER
+      const leftCenter = x + (w * 0.42) / 2;
+      ctx.textAlign = 'center';
+      ctx.fillStyle = acc;
+      ctx.font = `800 ${32 * s}px Inter, sans-serif`;
+      ctx.fillText(WEEKDAYS_FULL[dt.getDay()].toUpperCase(), leftCenter, bodyTop + 44 * s);
+
+      ctx.fillStyle = dt.getDay() === 0 ? '#C62828' : acc;
+      ctx.font = `900 ${172 * s}px Inter, sans-serif`;
+      ctx.fillText(String(d).padStart(2, '0'), leftCenter, bodyTop + 206 * s);
+
+      ctx.fillStyle = '#78716c';
+      ctx.font = `600 ${24 * s}px Inter, sans-serif`;
+      ctx.fillText('DƯƠNG LỊCH', leftCenter, bodyTop + 252 * s);
+
+      // RIGHT: TRADITIONAL LUNAR BOX & CAN CHI
+      const rxStart = divX + 36 * s;
+      const rw = x + w - rxStart - 40 * s;
+      roundRectPath(ctx, rxStart, bodyTop + 12 * s, rw, 142 * s, 26 * s);
+      ctx.fillStyle = 'rgba(245, 158, 11, 0.12)';
+      ctx.fill();
+      ctx.lineWidth = 2 * s;
+      ctx.strokeStyle = 'rgba(217, 119, 6, 0.28)';
+      ctx.stroke();
+
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#92400e';
+      ctx.font = `700 ${24 * s}px Inter, sans-serif`;
+      ctx.fillText('ÂM LỊCH', rxStart + 28 * s, bodyTop + 52 * s);
+
+      ctx.fillStyle = '#78350f';
+      ctx.font = `800 ${46 * s}px Inter, sans-serif`;
+      ctx.fillText(`${lunar.day} / ${lunar.month}${lunar.leap ? ' Nhuận' : ''}`, rxStart + 28 * s, bodyTop + 114 * s);
+
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#9f1239';
+      ctx.font = `800 ${30 * s}px Inter, sans-serif`;
+      ctx.fillText(getCanChiYear(lunar.year), rxStart + rw - 28 * s, bodyTop + 62 * s);
+
+      if (state.showCanChi) {
+        ctx.fillStyle = '#57534e';
+        ctx.font = `600 ${26 * s}px Inter, sans-serif`;
+        ctx.fillText(`Ngày ${getCanChiDay(lunar.jd)}`, rxStart + rw - 28 * s, bodyTop + 110 * s);
+
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#57534e';
+        ctx.font = `600 ${25 * s}px Inter, sans-serif`;
+        const hd = getHoangDaoHours(lunar.jd);
+        ctx.fillText(`🧭 Hoàng Đạo: ${hd.length > 34 ? hd.slice(0, 34) + '…' : hd}`, rxStart + 8 * s, bodyTop + 206 * s);
+      }
+
+      const hol = getHoliday(d, m, yr, lunar);
+      if (hol) {
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#be123c';
+        ctx.font = `700 ${26 * s}px Inter, sans-serif`;
+        ctx.fillText(`✨ ${hol}`, rxStart + 8 * s, bodyTop + 248 * s);
+      }
+
+      // PROVERB / QUOTE LINE ON BLOC SHEET
+      const quoteY = y + h - 146 * s;
+      ctx.strokeStyle = 'rgba(146, 64, 14, 0.12)';
+      ctx.lineWidth = 2 * s;
+      ctx.beginPath();
+      ctx.moveTo(x + 40 * s, quoteY - 34 * s);
+      ctx.lineTo(x + w - 40 * s, quoteY - 34 * s);
+      ctx.stroke();
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#78350f';
+      ctx.font = `italic 600 ${26 * s}px Inter, sans-serif`;
+      const qTxt = `“${getCurrentQuote()}”`;
+      ctx.fillText(qTxt.length > 56 ? qTxt.slice(0, 56) + '…”' : qTxt, x + w / 2, quoteY);
+
+      // FOOTER WEATHER STRIP ON BLOC SHEET
+      const footY = y + h - 104 * s;
+      ctx.strokeStyle = 'rgba(146, 64, 14, 0.16)';
+      ctx.lineWidth = 2 * s;
+      ctx.beginPath();
+      ctx.moveTo(x + 40 * s, footY - 12 * s);
+      ctx.lineTo(x + w - 40 * s, footY - 12 * s);
+      ctx.stroke();
+
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#1c1917';
+      ctx.font = `700 ${26 * s}px Inter, sans-serif`;
+      ctx.fillText(`📍 ${city.name}`, x + 44 * s, footY + 24 * s);
+
+      ctx.font = `${46 * s}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
+      ctx.fillText(info.icon, x + 44 * s, footY + 78 * s);
+
+      ctx.fillStyle = '#0f172a';
+      ctx.font = `800 ${48 * s}px Inter, sans-serif`;
+      ctx.fillText(`${wx.temp}°`, x + 108 * s, footY + 78 * s);
+
+      ctx.fillStyle = '#0369a1';
+      ctx.font = `700 ${25 * s}px Inter, sans-serif`;
+      ctx.fillText(`${info.desc}`, x + 206 * s, footY + 74 * s);
+      const descW = ctx.measureText(`${info.desc}`).width;
+      ctx.fillStyle = '#78716c';
+      ctx.font = `600 ${24 * s}px Inter, sans-serif`;
+      ctx.fillText(` • ${wx.min}°/${wx.max}° • Ẩm ${wx.humidity}%`, x + 206 * s + descW, footY + 74 * s);
+
+      // 3-day mini badges on right (date only: dd/mm)
+      if (window.AndroidBridge) { return; }
+      const fDays = wx.daily.slice(1, 4);
+      fDays.forEach((day, idx) => {
+        const di = mapWmo(day.code);
+        const bx = x + w - 340 * s + idx * 104 * s;
+        roundRectPath(ctx, bx, footY + 2 * s, 92 * s, 84 * s, 16 * s);
+        ctx.fillStyle = 'rgba(120, 53, 15, 0.06)';
+        ctx.fill();
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#57534e';
+        ctx.font = `700 ${20 * s}px Inter, sans-serif`;
+        ctx.fillText(day.date, bx + 46 * s, footY + 24 * s);
+        ctx.font = `${28 * s}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
+        ctx.fillText(di.icon, bx + 46 * s, footY + 54 * s);
+        ctx.fillStyle = '#1c1917';
+        ctx.font = `700 ${22 * s}px Inter, sans-serif`;
+        ctx.fillText(`${day.max}°`, bx + 46 * s, footY + 79 * s);
+      });
+
+      ctx.restore();
+    }
+
+    function drawBottomDockCradleToCtx(ctx, x, y, w, h, s) {
+      if (state.bottomMode === 'none') return;
+      ctx.save();
+      roundRectPath(ctx, x, y, w, h, 84 * s);
+      const g = ctx.createLinearGradient(x, y, x, y + h);
+      if (state.bottomMode === 'mist') {
+        g.addColorStop(0, 'rgba(255, 255, 255, 0.44)');
+        g.addColorStop(1, 'rgba(255, 248, 251, 0.28)');
+        ctx.fillStyle = g;
+        ctx.fill();
+        ctx.lineWidth = 2.5 * s;
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+        ctx.stroke();
+      } else {
+        g.addColorStop(0, 'rgba(255, 255, 255, 0.72)');
+        g.addColorStop(1, 'rgba(255, 248, 251, 0.58)');
+        ctx.fillStyle = g;
+        ctx.fill();
+        ctx.lineWidth = 3.5 * s;
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.90)';
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function exportFullWallpaperPNG() {
+      const W = 1440, H = 3120;
+      const off = document.createElement('canvas');
+      off.width = W;
+      off.height = H;
+      const ctx = off.getContext('2d');
+      const tone = BG_TONES[state.bgTone] || BG_TONES.sakura;
+
+      // 1. Bright pastel base gradient
+      const baseG = ctx.createLinearGradient(0, 0, 0, H);
+      baseG.addColorStop(0, tone.top);
+      baseG.addColorStop(0.25, tone.mid1);
+      baseG.addColorStop(0.78, tone.mid2);
+      baseG.addColorStop(1, tone.bot);
+      ctx.fillStyle = baseG;
+      ctx.fillRect(0, 0, W, H);
+
+      // 2. Soft blurred ambient halo from the photo
+      if (bgImageObj) {
+        ctx.save();
+        ctx.filter = 'blur(72px) brightness(1.20) saturate(1.12)';
+        ctx.globalAlpha = 0.46;
+        drawCover(ctx, bgImageObj, W, H);
+        ctx.restore();
+
+        // 3. Elevated feathered sharp family photo (feet end cleanly above the bottom 5-icon dock!)
+        const photoY = Math.round(H * 0.12);
+        const photoH = Math.round(H * 0.70);
+        const tmp = document.createElement('canvas');
+        tmp.width = W;
+        tmp.height = photoH;
+        const tctx = tmp.getContext('2d');
+        drawCover(tctx, bgImageObj, W, photoH);
+
+        tctx.globalCompositeOperation = 'destination-in';
+        const maskG = tctx.createLinearGradient(0, 0, 0, photoH);
+        maskG.addColorStop(0.0, 'rgba(0,0,0,0)');
+        maskG.addColorStop(0.07, 'rgba(0,0,0,0.40)');
+        maskG.addColorStop(0.19, 'rgba(0,0,0,1)');
+        maskG.addColorStop(0.83, 'rgba(0,0,0,1)');
+        maskG.addColorStop(0.92, 'rgba(0,0,0,0.38)');
+        maskG.addColorStop(1.0, 'rgba(0,0,0,0)');
+        tctx.fillStyle = maskG;
+        tctx.fillRect(0, 0, W, photoH);
+
+        ctx.drawImage(tmp, 0, photoY);
+      }
+
+      // 4. Authentic Vietnamese Lịch Tờ Bloc Giấy To + Weather Footer
+      drawTopWidgetToCtx(ctx, 64, 145, W - 128, 575, 1);
+
+      // 5. Bottom Curved Frosted Dock Cradle hugging the 5 Samsung Home Screen icons (no fake icons!)
+      drawBottomDockCradleToCtx(ctx, 68, 2595, W - 136, 285, 1);
+
+      const a = document.createElement('a');
+      a.download = `HinhNen_S24Ultra_OmIcon_1440x3120.png`;
+      a.href = off.toDataURL('image/png');
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      showToast('Đã tải ảnh nền chuẩn S24 Ultra kèm khay ôm 5 icon!');
+    }
+
+    function exportTransparentWidgetPNG() {
+      const off = document.createElement('canvas');
+      off.width = 1360;
+      off.height = 630;
+      const ctx = off.getContext('2d');
+      ctx.clearRect(0, 0, 1360, 630);
+      drawTopWidgetToCtx(ctx, 24, 20, 1312, 575, 1);
+      const a = document.createElement('a');
+      a.download = `Widget_Lich_ThoiTiet_TrongSuot.png`;
+      a.href = off.toDataURL('image/png');
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      showToast('Đã tải Widget PNG nền trong suốt!');
+    }
+
+    function applyAdaptiveVeilFromImage(img) {
+      try {
+        const c = document.createElement('canvas');
+        c.width = 24; c.height = 24;
+        const ctx = c.getContext('2d');
+        ctx.drawImage(img, 0, 0, 24, 24);
+        const data = ctx.getImageData(0, 0, 24, 24).data;
+        const avgBand = (y0, y1) => {
+          let r = 0, g = 0, b = 0, n = 0;
+          for (let y = y0; y < y1; y++) {
+            for (let x = 0; x < 24; x++) {
+              const idx = (y * 24 + x) * 4;
+              r += data[idx]; g += data[idx + 1]; b += data[idx + 2]; n++;
+            }
+          }
+          if (!n) return [248, 246, 248];
+          return [
+            Math.min(255, Math.round((r / n) * 0.72 + 248 * 0.28)),
+            Math.min(255, Math.round((g / n) * 0.72 + 248 * 0.28)),
+            Math.min(255, Math.round((b / n) * 0.72 + 250 * 0.28))
+          ];
+        };
+        const t = avgBand(0, 4);
+        const b = avgBand(20, 24);
+        const veilEl = document.getElementById('standby-veil-layer');
+        const stageEl = document.getElementById('standby-stage');
+        if (stageEl) {
+          stageEl.style.background = `linear-gradient(180deg, rgb(${t[0]},${t[1]},${t[2]}) 0%, rgb(${b[0]},${b[1]},${b[2]}) 100%)`;
+        }
+        if (veilEl) {
+          veilEl.style.background = `linear-gradient(180deg, rgba(${t[0]},${t[1]},${t[2]},1) 0%, rgba(${t[0]},${t[1]},${t[2]},0.97) 20%, rgba(${t[0]},${t[1]},${t[2]},0.70) 30%, rgba(${t[0]},${t[1]},${t[2]},0) 41%, rgba(${b[0]},${b[1]},${b[2]},0) 68%, rgba(${b[0]},${b[1]},${b[2]},0.58) 79%, rgba(${b[0]},${b[1]},${b[2]},0.97) 89%, rgba(${b[0]},${b[1]},${b[2]},1) 100%)`;
+        }
+      } catch (e) {}
+    }
+
+    function setBackground(srcUrl) {
+      const blurEl = document.getElementById('standby-blur-layer');
+      const pInner = document.getElementById('standby-photo-inner');
+      const pLayer = document.getElementById('standby-photo-layer');
+      const veilEl = document.getElementById('standby-veil-layer');
+      const stageEl = document.getElementById('standby-stage');
+      if (!srcUrl) {
+        const neutralSilk = 'linear-gradient(155deg, #231320 0%, #3A182D 38%, #2A1424 72%, #190E18 100%)';
+        if (blurEl) blurEl.style.backgroundImage = neutralSilk;
+        if (pInner) pInner.style.backgroundImage = 'none';
+        if (pLayer) { pLayer.style.backgroundImage = 'none'; pLayer.style.opacity = '0'; }
+        if (veilEl) veilEl.style.background = 'none';
+        if (stageEl) stageEl.style.background = neutralSilk;
+        bgImageObj = null;
+        return;
+      }
+      if (blurEl) blurEl.style.backgroundImage = `url("${srcUrl}")`;
+      if (pLayer) pLayer.style.opacity = '1';
+      if (pInner) pInner.style.backgroundImage = `url("${srcUrl}")`;
+      else if (pLayer) pLayer.style.backgroundImage = `url("${srcUrl}")`;
+      const img = new Image();
+      img.onload = () => { bgImageObj = img; applyAdaptiveVeilFromImage(img); };
+      img.src = srcUrl;
+    }
+
+    // =========================================================================
+    // 6. EVENT BINDINGS & INIT
+    // =========================================================================
+    function openDrawer(tab) {
+      if (tab) state.drawerTab = tab;
+      document.getElementById('app-drawer').classList.remove('hidden');
+      renderDrawerTabs();
+      renderDrawerCalendar();
+      renderDrawerNotes();
+      renderDrawerWeather();
+    }
+    window.closeDrawer = function closeDrawer() {
+      document.getElementById('app-drawer').classList.add('hidden');
+    }
+
+    function bindEvents() {
+      function stepBlocDay(delta) {
+        const dt = new Date(state.selected.y, state.selected.m - 1, state.selected.d + delta);
+        state.selected = { d: dt.getDate(), m: dt.getMonth() + 1, y: dt.getFullYear() };
+        state.viewYear = state.selected.y;
+        state.viewMonth = state.selected.m;
+        state.quoteIndex = (state.selected.d - 1) % BLOC_QUOTES.length;
+        renderStandbyScreen();
+        renderDrawerCalendar();
+      }
+
+      document.getElementById('bloc-quote-wrap').addEventListener('click', (e) => {
+        e.stopPropagation();
+        rotateQuoteAnimated();
+      });
+      document.getElementById('btn-bloc-prev').addEventListener('click', (e) => {
+        e.stopPropagation();
+        stepBlocDay(-1);
+      });
+      document.getElementById('btn-bloc-next').addEventListener('click', (e) => {
+        e.stopPropagation();
+        stepBlocDay(1);
+      });
+      document.getElementById('top-live-widget').addEventListener('click', () => openDrawer('calendar'));
+      document.getElementById('bottom-dock-cradle').addEventListener('click', () => {
+        const order = ['cradle', 'mist', 'none'];
+        state.bottomMode = order[(order.indexOf(state.bottomMode) + 1) % order.length];
+        renderStandbyScreen();
+        renderDrawerTabs();
+        const labels = { cradle: 'Khay kính ôm 5 icon', mist: 'Dải sương mờ dịu', none: 'Trống tự nhiên' };
+        showToast(`Đã đổi khay icon: ${labels[state.bottomMode]}`);
+      });
+
+      document.getElementById('opt-sample-icons').addEventListener('change', (e) => {
+        state.showSampleIcons = e.target.checked;
+        renderStandbyScreen();
+      });
+
+      document.getElementById('btn-open-lich-app').addEventListener('click', (e) => {
+        e.stopPropagation();
+        openDrawer('calendar');
+      });
+      document.getElementById('btn-close-drawer').addEventListener('click', closeDrawer);
+      document.getElementById('app-drawer').addEventListener('click', (e) => {
+        if (e.target.id === 'app-drawer') closeDrawer();
+      });
+
+
+      document.getElementById('btn-dismiss-note').addEventListener('click', (e) => {
+        e.stopPropagation();
+        hideScreenNotePopup();
+      });
+      document.getElementById('screen-note-popup').addEventListener('click', () => openDrawer('notes'));
+
+      document.getElementById('dtab-calendar').addEventListener('click', () => { state.drawerTab = 'calendar'; renderDrawerTabs(); });
+      document.getElementById('dtab-notes').addEventListener('click', () => { state.drawerTab = 'notes'; renderDrawerTabs(); renderDrawerNotes(); });
+      document.getElementById('dtab-weather').addEventListener('click', () => { state.drawerTab = 'weather'; renderDrawerTabs(); });
+      document.getElementById('dtab-widget').addEventListener('click', () => { state.drawerTab = 'widget'; renderDrawerTabs(); });
+
+      document.getElementById('note-add-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const txt = document.getElementById('note-input-text').value.trim();
+        if (!txt) return;
+        const timeVal = document.getElementById('note-input-time').value;
+        const tagVal = document.getElementById('note-input-tag').value;
+        const newNote = { id: 'n-' + Date.now(), text: txt, time: timeVal, tag: tagVal, active: true };
+        state.notes.unshift(newNote);
+        saveNotes();
+        document.getElementById('note-input-text').value = '';
+        renderDrawerNotes();
+        closeDrawer();
+        showScreenNotePopup(newNote);
+        showToast(`Ghi chú sẽ tự ẩn sau ${state.noteDurationSec} giây`);
+      });
+
+      document.querySelectorAll('.ndur-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.noteDurationSec = Number(btn.getAttribute('data-note-dur'));
+          renderDrawerTabs();
+          startNoteLoopScheduler();
+          showToast(`Ghi chú sẽ tự mất sau ${state.noteDurationSec} giây`);
+        });
+      });
+
+      document.querySelectorAll('.nloop-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.noteLoopMode = btn.getAttribute('data-note-loop');
+          renderDrawerTabs();
+          startNoteLoopScheduler();
+          const map = { loop: 'Tự hiện lặp lại', once: 'Hiện 1 lần rồi tự tắt', off: 'Đã tắt tự hiện ghi chú' };
+          showToast(map[state.noteLoopMode]);
+        });
+      });
+
+      document.getElementById('btn-trigger-note-now').addEventListener('click', () => {
+        closeDrawer();
+        const active = state.notes.filter(n => n.active);
+        const target = active.length ? active[state.noteCursor % active.length] : null;
+        showScreenNotePopup(target);
+        if (target && window.AndroidBridge && window.AndroidBridge.testNoteNotification) {
+          window.AndroidBridge.testNoteNotification(target.text, target.tag || '📌', target.time || '');
+        }
+      });
+
+      // Double-tap center photo to toggle fullscreen standby mode cleanly
+      document.getElementById('photo-tap-zone').addEventListener('dblclick', (e) => {
+        if (e.target.id !== 'photo-tap-zone') return;
+        if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+          document.documentElement.requestFullscreen().catch(() => {});
+        } else if (document.fullscreenElement && document.exitFullscreen) {
+          document.exitFullscreen().catch(() => {});
+        }
+      });
+
+      document.getElementById('btn-prev-month').addEventListener('click', () => {
+        state.viewMonth--;
+        if (state.viewMonth < 1) { state.viewMonth = 12; state.viewYear--; }
+        renderDrawerCalendar();
+      });
+      document.getElementById('btn-next-month').addEventListener('click', () => {
+        state.viewMonth++;
+        if (state.viewMonth > 12) { state.viewMonth = 1; state.viewYear++; }
+        renderDrawerCalendar();
+      });
+      document.getElementById('btn-today').addEventListener('click', () => {
+        state.viewYear = TODAY.y;
+        state.viewMonth = TODAY.m;
+        state.selected = { ...TODAY };
+        renderStandbyScreen();
+        renderDrawerCalendar();
+        showToast('Đã quay về ngày hôm nay');
+      });
+      document.getElementById('quick-date-picker').addEventListener('change', (e) => {
+        if (!e.target.value) return;
+        const [yy, mm, dd] = e.target.value.split('-').map(Number);
+        state.selected = { d: dd, m: mm, y: yy };
+        state.viewYear = yy;
+        state.viewMonth = mm;
+        renderStandbyScreen();
+        renderDrawerCalendar();
+      });
+
+      const citySelEl = document.getElementById('city-select');
+      if (citySelEl) {
+        citySelEl.addEventListener('change', (e) => {
+          state.cityKey = e.target.value;
+          renderStandbyScreen();
+          fetchLiveWeather(true);
+        });
+      }
+      document.getElementById('btn-refresh-weather').addEventListener('click', () => {
+        if (window.AndroidBridge && window.AndroidBridge.refreshGpsWeather) {
+          window.AndroidBridge.refreshGpsWeather();
+          setTimeout(() => { window.syncAndroidWeather && window.syncAndroidWeather(); }, 2500);
+          setTimeout(() => { window.syncAndroidWeather && window.syncAndroidWeather(); }, 5000);
+        } else {
+          fetchLiveWeather(true);
+        }
+      });
+
+      document.querySelectorAll('.bmode-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.bottomMode = btn.getAttribute('data-bottom-mode');
+          renderStandbyScreen();
+          renderDrawerTabs();
+        });
+      });
+      document.getElementById('opt-widget-glass').addEventListener('change', (e) => {
+        state.glass = e.target.checked;
+        renderStandbyScreen();
+      });
+      document.getElementById('opt-widget-canchi').addEventListener('change', (e) => {
+        state.showCanChi = e.target.checked;
+        renderStandbyScreen();
+      });
+
+      document.getElementById('custom-bg-upload').addEventListener('change', (e) => {
+        const f = e.target.files && e.target.files[0];
+        if (!f) return;
+        const r = new FileReader();
+        r.onload = (ev) => {
+          setBackground(ev.target.result);
+          showToast('Đã đổi ảnh nền mới!');
+        };
+        r.readAsDataURL(f);
+      });
+
+
+      document.getElementById('btn-export-full-wp').addEventListener('click', exportFullWallpaperPNG);
+      document.getElementById('btn-export-transparent-widget').addEventListener('click', exportTransparentWidgetPNG);
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') closeDrawer();
+      });
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      if (window.lucide) lucide.createIcons();
+      setBackground(DEFAULT_BG_SRC);
+      renderStandbyScreen();
+      renderDrawerTabs();
+      renderDrawerCalendar();
+      renderDrawerWeather();
+      bindEvents();
+      startQuoteAutoRotation();
+      startNoteLoopScheduler();
+      fetchLiveWeather(false);
+    });
+  </script>
+
+
+
+
+
+
+
+
+
+
+
+<script>
+(function() {
+  if (window.AndroidBridge) {
+    var THEME_MAP = {
+      rose:    { grad: 'linear-gradient(135deg, #ec4899 0%, #9d174d 100%)', accent: '#db2777' },
+      amber:   { grad: 'linear-gradient(135deg, #f59e0b 0%, #b45309 100%)', accent: '#d97706' },
+      sky:     { grad: 'linear-gradient(135deg, #0ea5e9 0%, #0369a1 100%)', accent: '#0284c7' },
+      emerald: { grad: 'linear-gradient(135deg, #10b981 0%, #047857 100%)', accent: '#059669' },
+      slate:   { grad: 'linear-gradient(135deg, #475569 0%, #1e293b 100%)', accent: '#334155' }
+    };
+    var TONE_MAP = {
+      cream: 'linear-gradient(180deg, rgba(255,248,251,0.74) 0%, rgba(255,246,250,0.34) 22%, rgba(255,255,255,0) 36%, rgba(255,255,255,0) 68%, rgba(252,247,242,0.48) 82%, rgba(253,248,244,0.92) 100%)',
+      blush: 'linear-gradient(180deg, rgba(255,238,245,0.78) 0%, rgba(255,238,245,0.34) 22%, rgba(255,255,255,0) 36%, rgba(255,255,255,0) 68%, rgba(254,242,247,0.48) 82%, rgba(254,242,247,0.92) 100%)',
+      sky:   'linear-gradient(180deg, rgba(235,246,255,0.78) 0%, rgba(235,246,255,0.34) 22%, rgba(255,255,255,0) 36%, rgba(255,255,255,0) 68%, rgba(240,248,255,0.48) 82%, rgba(240,248,255,0.92) 100%)',
+      sage:  'linear-gradient(180deg, rgba(236,249,240,0.78) 0%, rgba(236,249,240,0.34) 22%, rgba(255,255,255,0) 36%, rgba(255,255,255,0) 68%, rgba(242,250,244,0.48) 82%, rgba(242,250,244,0.92) 100%)',
+      warm:  'linear-gradient(180deg, rgba(255,246,228,0.78) 0%, rgba(255,246,228,0.34) 22%, rgba(255,255,255,0) 36%, rgba(255,255,255,0) 68%, rgba(255,248,235,0.48) 82%, rgba(255,248,235,0.92) 100%)'
+    };
+
+    var curStyle = { theme: 'rose', bgTone: 'cream', dockStyle: 'none', glassOpacity: 86, showCanChi: true };
+
+    function applyInAppStyle(s) {
+      var th = THEME_MAP[s.theme] || THEME_MAP.rose;
+      var header = document.getElementById('bloc-header-bar');
+      if (header) header.style.background = th.grad;
+      var dayBig = document.getElementById('st-day-num') || document.getElementById('st-solar-day');
+      if (dayBig) dayBig.style.color = th.accent;
+      var wd = document.getElementById('st-weekday');
+      if (wd) wd.style.color = '#ffffff';
+      var lyr = document.getElementById('st-lunar-year');
+      if (lyr) lyr.style.color = '#B45309';
+
+      var op = Math.max(0.20, Math.min(1.0, (s.glassOpacity || 86) / 100));
+      var card = document.getElementById('top-live-widget');
+      if (card) {
+        card.style.background = 'linear-gradient(180deg, rgba(255,252,247,' + op.toFixed(2) + ') 0%, rgba(253,247,240,' + Math.max(0.18, op - 0.14).toFixed(2) + ') 100%)';
+      }
+
+      var veil = document.getElementById('standby-veil-layer');
+      if (veil && TONE_MAP[s.bgTone]) {
+        veil.style.background = TONE_MAP[s.bgTone];
+      }
+
+      var hdEl = document.getElementById('st-hoangdao-mini');
+      var ccWrap = document.getElementById('st-canchi-wrap');
+      var ccEl = document.getElementById('st-canchi');
+      var yrEl = document.getElementById('st-lunar-year');
+      if (hdEl) hdEl.style.display = s.showCanChi ? '' : 'none';
+      if (ccWrap) ccWrap.style.display = s.showCanChi ? '' : 'none';
+      if (ccEl) ccEl.style.display = s.showCanChi ? '' : 'none';
+      if (yrEl) yrEl.style.display = s.showCanChi ? '' : 'none';
+    }
+
+    window.syncAndroidStyle = function() {
+      try {
+        var raw = window.AndroidBridge.getStyleConfigJson();
+        if (raw) {
+          var parsed = JSON.parse(raw);
+          if (parsed && parsed.theme) curStyle = parsed;
+        }
+      } catch (e) {}
+      applyInAppStyle(curStyle);
+      var selTheme = document.getElementById('sel-android-theme');
+      var selTone = document.getElementById('sel-android-tone');
+      var selDock = document.getElementById('sel-android-dock');
+      var rngGlass = document.getElementById('rng-android-glass');
+      var lblGlass = document.getElementById('lbl-android-glass');
+      var chkCC = document.getElementById('chk-android-canchi');
+      if (selTheme) selTheme.value = curStyle.theme;
+      if (selTone) selTone.value = curStyle.bgTone;
+      if (selDock) selDock.value = curStyle.dockStyle;
+      if (rngGlass) rngGlass.value = String(curStyle.glassOpacity);
+      if (lblGlass) lblGlass.textContent = curStyle.glassOpacity + '%';
+      if (chkCC) chkCC.checked = !!curStyle.showCanChi;
+    };
+
+    function pushStyle() {
+      applyInAppStyle(curStyle);
+      try {
+        window.AndroidBridge.saveStyleConfig(
+          curStyle.theme,
+          curStyle.bgTone,
+          curStyle.dockStyle,
+          parseInt(curStyle.glassOpacity, 10) || 86,
+          !!curStyle.showCanChi
+        );
+      } catch (e) {}
+    }
+
+    window.syncAndroidWeather = function() {
+      try {
+        var raw = window.AndroidBridge.getCachedWeatherJson();
+        if (!raw) return;
+        var d = JSON.parse(raw);
+        if (!d || !d.address) return;
+        var cityEl = document.getElementById('st-city');
+        var iconEl = document.getElementById('st-wx-icon');
+        var tempEl = document.getElementById('st-wx-temp');
+        var descEl = document.getElementById('st-wx-desc');
+        var metaEl = document.getElementById('st-wx-meta');
+        if (cityEl) {
+          var addrStr = (d.address || '').replace('📍', '').trim()
+            .replace(/^phường\s+/i, 'P. ')
+            .replace(/^xã\s+/i, 'X. ')
+            .replace(/^thị trấn\s+/i, 'TT. ');
+          if (!/^(P\.|X\.|TT\.)\s+/i.test(addrStr)) {
+            if (/^Đức Xuân(\s*,.*)?$/i.test(addrStr)) addrStr = 'P. ' + addrStr;
+            else if (/^Bằng Thành(\s*,.*)?$/i.test(addrStr)) addrStr = 'X. ' + addrStr;
+          }
+          cityEl.textContent = addrStr;
+        }
+        if (iconEl && d.emoji) iconEl.textContent = d.emoji;
+        if (tempEl && d.temp !== undefined) tempEl.textContent = d.temp + '°';
+        if (descEl && d.desc) descEl.textContent = d.desc;
+        if (metaEl) metaEl.textContent = (d.todayRange || '') + (d.humidity ? ' • 💧 ' + d.humidity + '%' : '');
+
+        var strip = document.getElementById('top-forecast-strip');
+        if (strip) {
+          var labels = d.nextHourLabels || d.nextDates || [];
+          var temps3 = d.nextHourTemps || d.nextMax || [];
+          var emojis3 = d.nextHourEmojis || d.nextEmojis || [];
+          var html = '';
+          for (var i = 0; i < 3; i++) {
+            var pillStyle = (i === 0)
+              ? 'background:#EBF5FF;border:1.5px solid #0284C7;'
+              : 'background:#F8FAFC;border:1px solid #CBD5E1;';
+            html += '<div class="rounded-lg px-1 py-0.5 text-center min-w-[33px]" style="' + pillStyle + '">' +
+              '<div class="text-[8px] font-bold leading-none" style="color:#334155">' + (labels[i] || '') + '</div>' +
+              '<div class="text-[11px] leading-tight my-0.5">' + (emojis3[i] || '☁️') + '</div>' +
+              '<div class="text-[9.5px] font-extrabold leading-none" style="color:#1E293B">' + (temps3[i] !== undefined ? temps3[i] + '°' : '') + '</div>' +
+              '</div>';
+          }
+          strip.innerHTML = html;
+        }
+
+        // Render One UI Weather tab (dpanel-weather) from live GPS data
+        var drawerGlass = document.querySelector('.drawer-glass');
+        if (drawerGlass) {
+          var wc = (d.weatherCode !== undefined) ? d.weatherCode : 3;
+          if (wc === 0) {
+            drawerGlass.style.background = 'linear-gradient(180deg, #dbeafe 0%, #fef3c7 46%, #fdf8f4 100%)';
+          } else if (wc <= 2) {
+            drawerGlass.style.background = 'linear-gradient(180deg, #e0f2fe 0%, #fce7f3 48%, #fdf8f4 100%)';
+          } else if (wc >= 51) {
+            drawerGlass.style.background = 'linear-gradient(180deg, #dbe4ee 0%, #ece7ee 48%, #fdf8f4 100%)';
+          } else {
+            drawerGlass.style.background = 'linear-gradient(180deg, #dff2fe 0%, #f5eef4 44%, #fdf8f4 100%)';
+          }
+        }
+        var hCity = document.getElementById('wx-hero-city');
+        if (hCity && addrStr) hCity.textContent = addrStr;
+        var hTemp = document.getElementById('wx-hero-temp');
+        if (hTemp && d.temp !== undefined) hTemp.textContent = d.temp + '°';
+        var hDesc = document.getElementById('wx-hero-desc');
+        if (hDesc && d.desc) hDesc.textContent = d.desc;
+        var hRange = document.getElementById('wx-hero-range');
+        if (hRange) {
+          if (d.todayMax !== undefined && d.todayMin !== undefined) {
+            hRange.textContent = '↑ ' + d.todayMax + '° / ↓ ' + d.todayMin + '°';
+          } else if (d.todayRange) {
+            hRange.textContent = d.todayRange;
+          }
+        }
+        var hFeels = document.getElementById('wx-hero-feels');
+        if (hFeels) hFeels.textContent = 'Cảm giác như ' + (d.feelsLike !== undefined ? d.feelsLike : d.temp) + '°';
+
+        var sumEl = document.getElementById('wx-summary-text');
+        if (sumEl) {
+          var hiTxt = (d.todayMax !== undefined) ? d.todayMax : d.temp;
+          var loTxt = (d.todayMin !== undefined) ? d.todayMin : d.temp;
+          sumEl.textContent = (d.desc || 'Nhiều mây') + '. Cao nhất ' + hiTxt + '° và thấp nhất ' + loTxt + '°.';
+        }
+
+        var humEl = document.getElementById('wx-humidity');
+        if (humEl && d.humidity !== undefined) humEl.textContent = d.humidity + '%';
+        var windEl = document.getElementById('wx-wind');
+        if (windEl && d.windSpeed !== undefined) windEl.textContent = d.windSpeed + ' km/h';
+        var srEl = document.getElementById('wx-sunrise');
+        if (srEl && d.sunrise) srEl.textContent = d.sunrise;
+        var ssEl = document.getElementById('wx-sunset');
+        if (ssEl && d.sunset) ssEl.textContent = d.sunset;
+
+        // Smooth curved yellow SVG hourly chart
+        var hStrip = document.getElementById('wx-hourly-strip');
+        if (hStrip && d.hourly && d.hourly.length > 0) {
+          var hrs = d.hourly.slice(0, 10);
+          var colW = 54;
+          var totalW = hrs.length * colW;
+          var temps = hrs.map(function(x) { return x.temp; });
+          var minT = Math.min.apply(null, temps);
+          var maxT = Math.max.apply(null, temps);
+          var span = Math.max(1, maxT - minT);
+          var chartH = 54;
+          var pts = hrs.map(function(x, idx) {
+            var cx = idx * colW + colW / 2;
+            var cy = 18 + (1 - (x.temp - minT) / span) * (chartH - 30);
+            return { x: cx, y: cy, t: x.temp };
+          });
+          var pathD = 'M ' + pts[0].x + ' ' + pts[0].y;
+          for (var p = 1; p < pts.length; p++) {
+            var mx = (pts[p - 1].x + pts[p].x) / 2;
+            pathD += ' C ' + mx + ' ' + pts[p - 1].y + ', ' + mx + ' ' + pts[p].y + ', ' + pts[p].x + ' ' + pts[p].y;
+          }
+          var dotsSvg = pts.map(function(pt) {
+            return '<circle cx="' + pt.x + '" cy="' + pt.y + '" r="4" fill="#ffffff" stroke="#d97706" stroke-width="2" />' +
+                   '<text x="' + pt.x + '" y="' + (pt.y + 15) + '" text-anchor="middle" fill="#1E3A5F" font-size="12" font-weight="700">' + pt.t + '°</text>';
+          }).join('');
+          var colsHtml = hrs.map(function(h) {
+            return '<div style="width:' + colW + 'px" class="shrink-0 text-center space-y-0.5">' +
+              '<div class="text-[10.5px] font-bold" style="color:#5B5250">' + h.time + '</div>' +
+              '<div class="text-base leading-none">' + (h.emoji || '☁️') + '</div>' +
+              '<div class="text-[10px] font-semibold" style="color:#0369A1">☂ ' + (h.pop || 0) + '%</div>' +
+              '</div>';
+          }).join('');
+          hStrip.innerHTML =
+            '<div style="width:' + totalW + 'px">' +
+              '<div class="flex">' + colsHtml + '</div>' +
+              '<svg width="' + totalW + '" height="' + (chartH + 8) + '" viewBox="0 0 ' + totalW + ' ' + (chartH + 8) + '" class="block mt-0.5">' +
+                '<path d="' + pathD + '" fill="none" stroke="#f59e0b" stroke-width="2.5" stroke-linecap="round" />' +
+                dotsSvg +
+              '</svg>' +
+            '</div>';
+        }
+
+        // 7-day forecast with temperature range bars
+        var dList = document.getElementById('wx-7day-list');
+        if (dList && d.daily && d.daily.length > 0) {
+          var allMin = Math.min.apply(null, d.daily.map(function(x) { return x.min; }));
+          var allMax = Math.max.apply(null, d.daily.map(function(x) { return x.max; }));
+          var dSpan = Math.max(1, allMax - allMin);
+          var dHtml = '';
+          for (var j = 0; j < d.daily.length; j++) {
+            var dy = d.daily[j];
+            var leftPct = ((dy.min - allMin) / dSpan) * 100;
+            var widthPct = Math.max(10, ((dy.max - dy.min) / dSpan) * 100);
+            dHtml += '<div class="flex items-center justify-between gap-2 text-xs py-0.5 border-b border-amber-900/10 last:border-0">' +
+              '<span class="w-[62px] shrink-0 whitespace-nowrap font-bold" style="color:#3B2F2F">' + (j === 0 ? 'Hôm nay' : dy.date) + '</span>' +
+              '<span class="w-[46px] shrink-0 whitespace-nowrap text-[10.5px] font-semibold text-right" style="color:#0369A1">☂ ' + (dy.pop || 0) + '%</span>' +
+              '<span class="w-5 shrink-0 text-center text-sm">' + (dy.emoji || '☁️') + '</span>' +
+              '<span class="w-7 shrink-0 whitespace-nowrap text-right font-semibold" style="color:#6B5B58">' + dy.min + '°</span>' +
+              '<div class="flex-1 h-1.5 rounded-full relative overflow-hidden" style="background: rgba(120,113,108,0.16)">' +
+                '<div class="absolute top-0 bottom-0 rounded-full" style="left:' + leftPct.toFixed(1) + '%; width:' + widthPct.toFixed(1) + '%; background: linear-gradient(90deg, #38bdf8, #f59e0b);"></div>' +
+              '</div>' +
+              '<span class="w-7 font-extrabold" style="color:#1E3A5F">' + dy.max + '°</span>' +
+            '</div>';
+          }
+          dList.innerHTML = dHtml;
+        }
+      } catch (e) {}
+    };
+
+    var wpPosState = { offX: 0, offY: 0, zoom: 100 };
+    window.applyWallpaperPositionUI = function(offX, offY, zoom) {
+      wpPosState.offX = Math.max(-60, Math.min(60, Math.round(Number(offX) || 0)));
+      wpPosState.offY = Math.max(-60, Math.min(60, Math.round(Number(offY) || 0)));
+      wpPosState.zoom = Math.max(60, Math.min(250, Math.round(Number(zoom) || 100)));
+      var inner = document.getElementById('standby-photo-inner');
+      var target = inner || document.getElementById('standby-photo-layer');
+      if (target) {
+        target.style.backgroundSize = 'cover';
+        target.style.backgroundPosition = '50% 55%';
+        target.style.transformOrigin = '50% 55%';
+        target.style.transform = 'translate(' + wpPosState.offX + '%, ' + wpPosState.offY + '%) scale(' + (wpPosState.zoom / 100) + ')';
+      }
+      var lz = document.getElementById('lbl-wp-zoom');
+      if (lz) lz.textContent = wpPosState.zoom + '%';
+    };
+
+    window.openWallpaperAdjuster = function() {
+      var drawer = document.getElementById('app-drawer');
+      if (drawer) drawer.classList.add('hidden');
+      try {
+        if (window.AndroidBridge && window.AndroidBridge.getStyleConfigJson) {
+          var cfg = JSON.parse(window.AndroidBridge.getStyleConfigJson() || '{}');
+          wpPosState.offX = (cfg.wpOffX !== undefined) ? cfg.wpOffX : 0;
+          wpPosState.offY = (cfg.wpOffY !== undefined) ? cfg.wpOffY : 0;
+          wpPosState.zoom = (cfg.wpZoom !== undefined) ? cfg.wpZoom : 100;
+        }
+      } catch (e) {}
+      window.applyWallpaperPositionUI(wpPosState.offX, wpPosState.offY, wpPosState.zoom);
+      var ov = document.getElementById('wp-gesture-overlay');
+      if (ov) ov.classList.remove('hidden');
+    };
+
+    window.syncAndroidWallpaper = function() {
+      try {
+        var uri = window.AndroidBridge.getCustomWallpaperUri();
+        var photoInner = document.getElementById('standby-photo-inner');
+        var photoLayer = document.getElementById('standby-photo-layer');
+        var blurLayer = document.getElementById('standby-blur-layer');
+        if (uri && uri.length > 0) {
+          setBackground(uri);
+          if (photoInner) photoInner.style.backgroundSize = 'cover';
+        } else {
+          setBackground('');
+        }
+        if (window.AndroidBridge.getStyleConfigJson) {
+          var cfg = JSON.parse(window.AndroidBridge.getStyleConfigJson() || '{}');
+          window.applyWallpaperPositionUI(
+            cfg.wpOffX !== undefined ? cfg.wpOffX : 0,
+            cfg.wpOffY !== undefined ? cfg.wpOffY : 0,
+            cfg.wpZoom !== undefined ? cfg.wpZoom : 100
+          );
+        }
+      } catch (e) {}
+    };
+
+    window.addEventListener('DOMContentLoaded', function() {
+      setTimeout(window.syncAndroidStyle, 150);
+      setTimeout(window.syncAndroidWeather, 500);
+      setTimeout(window.syncAndroidWeather, 2600);
+      setTimeout(window.syncAndroidWallpaper, 250);
+
+      var curMin = 30;
+      try { curMin = window.AndroidBridge.getWeatherIntervalMinutes() || 30; } catch (e) {}
+
+      var tab = document.getElementById('dpanel-widget');
+      if (tab) {
+        var box = document.createElement('div');
+        box.className = 'mb-4 p-3 rounded-2xl border border-pink-200 bg-pink-50/95 space-y-2.5';
+        box.innerHTML =
+          '<div class="text-xs font-bold text-pink-800">Tùy chỉnh đồng bộ App, Widget & Hình nền</div>' +
+          '<div class="grid grid-cols-2 gap-2">' +
+            '<label class="bg-white rounded-xl px-2.5 py-2 border border-stone-200 text-[11px] font-semibold text-stone-700">Màu tờ lịch' +
+              '<select id="sel-android-theme" class="mt-1 w-full text-xs font-bold text-pink-700 bg-transparent outline-none">' +
+                '<option value="rose">Hồng Đào</option>' +
+                '<option value="amber">Vàng Hổ Phách</option>' +
+                '<option value="sky">Xanh Dương</option>' +
+                '<option value="emerald">Xanh Ngọc</option>' +
+                '<option value="slate">Xám Than</option>' +
+              '</select></label>' +
+            '<label class="bg-white rounded-xl px-2.5 py-2 border border-stone-200 text-[11px] font-semibold text-stone-700">Tông nền' +
+              '<select id="sel-android-tone" class="mt-1 w-full text-xs font-bold text-pink-700 bg-transparent outline-none">' +
+                '<option value="cream">Kem sáng</option>' +
+                '<option value="blush">Hồng phấn</option>' +
+                '<option value="sky">Xanh trời</option>' +
+                '<option value="sage">Xanh dịu</option>' +
+                '<option value="warm">Vàng ấm</option>' +
+              '</select></label>' +
+          '</div>' +
+          '<div class="bg-white rounded-xl px-3 py-2 border border-stone-200">' +
+            '<div class="flex items-center justify-between text-xs font-semibold text-stone-700 mb-1">' +
+              '<span>Độ mờ khung kính</span><span id="lbl-android-glass" class="font-bold text-pink-700">86%</span>' +
+            '</div>' +
+            '<input id="rng-android-glass" type="range" min="20" max="100" step="2" value="86" class="w-full accent-pink-600" />' +
+          '</div>' +
+          '<div class="flex items-center justify-between gap-2 bg-white px-3 py-2 rounded-xl border border-stone-200">' +
+            '<span class="text-xs font-semibold text-stone-700">Khay ôm icon</span>' +
+            '<select id="sel-android-dock" class="text-xs font-bold text-pink-700 bg-transparent outline-none">' +
+              '<option value="none">Tắt (Phẳng sáng)</option>' +
+              '<option value="glass">Kính mờ</option>' +
+              '<option value="cream">Kem mịn</option>' +
+              '<option value="blush">Hồng nhạt</option>' +
+            '</select>' +
+          '</div>' +
+          '<label class="flex items-center justify-between bg-white px-3 py-2 rounded-xl border border-stone-200 text-xs font-semibold text-stone-700">' +
+            '<span>Hiện Can Chi & Giờ Hoàng Đạo</span>' +
+            '<input id="chk-android-canchi" type="checkbox" checked class="w-4 h-4 accent-pink-600" />' +
+          '</label>' +
+          '<div class="flex flex-col gap-2 pt-1">' +
+            '<button id="btn-android-pick-wp" type="button" class="w-full py-2.5 px-3 rounded-xl bg-rose-600 text-white text-xs font-bold shadow">Chọn ảnh nền gốc từ máy (Sắc nét)</button>' +
+            '<button id="btn-android-adjust-wp" type="button" class="w-full py-2 px-3 rounded-xl bg-amber-50 border border-amber-300 text-amber-800 text-xs font-bold">Cài đặt nền</button>' +
+            '<button id="btn-android-reset-wp" type="button" class="w-full py-1.5 px-3 rounded-xl bg-white border border-rose-200 text-rose-700 text-xs font-semibold">Khôi phục ảnh nền gốc</button>' +
+            '<button id="btn-android-static-wp" type="button" class="w-full py-2.5 px-3 rounded-xl bg-pink-600 text-white text-xs font-bold shadow">Áp dụng làm Hình nền ngay (1 chạm)</button>' +
+            '<button id="btn-android-live-wp" type="button" class="w-full py-2 px-3 rounded-xl bg-white border border-pink-300 text-pink-700 text-xs font-bold">Đặt Hình nền động (tự đổi theo widget)</button>' +
+            '<div class="flex items-center justify-between gap-2 bg-white px-3 py-2 rounded-xl border border-stone-200">' +
+              '<span class="text-xs font-medium text-stone-700">Tự cập nhật thời tiết mỗi</span>' +
+              '<select id="sel-android-interval" class="text-xs font-bold text-pink-700 bg-transparent outline-none">' +
+                '<option value="15">15 phút</option>' +
+                '<option value="30">30 phút</option>' +
+                '<option value="60">1 giờ</option>' +
+                '<option value="180">3 giờ</option>' +
+              '</select></div>' +
+            '<button id="btn-android-gps" type="button" class="w-full py-2 px-3 rounded-xl bg-white border border-stone-300 text-stone-700 text-xs font-bold">Cập nhật thời tiết vị trí hiện tại (GPS)</button>' +
+          '</div>';
+        tab.insertBefore(box, tab.firstChild);
+
+        window.syncAndroidStyle();
+
+        document.getElementById('sel-android-theme').onchange = function(e) { curStyle.theme = e.target.value; pushStyle(); };
+        document.getElementById('sel-android-tone').onchange = function(e) { curStyle.bgTone = e.target.value; pushStyle(); };
+        document.getElementById('sel-android-dock').onchange = function(e) { curStyle.dockStyle = e.target.value; pushStyle(); };
+        document.getElementById('rng-android-glass').oninput = function(e) {
+          curStyle.glassOpacity = parseInt(e.target.value, 10) || 86;
+          document.getElementById('lbl-android-glass').textContent = curStyle.glassOpacity + '%';
+          pushStyle();
+        };
+        document.getElementById('chk-android-canchi').onchange = function(e) { curStyle.showCanChi = !!e.target.checked; pushStyle(); };
+
+        document.getElementById('btn-android-pick-wp').onclick = function() { window.AndroidBridge.pickWallpaperFromDevice(); };
+        var adjBtn = document.getElementById('btn-android-adjust-wp');
+        if (adjBtn) adjBtn.onclick = function() { window.openWallpaperAdjuster(); };
+
+        var ov = document.getElementById('wp-gesture-overlay');
+        var btnZOut = document.getElementById('btn-wp-zoom-out');
+        var btnZIn = document.getElementById('btn-wp-zoom-in');
+        var adjReset = document.getElementById('btn-wp-adj-reset');
+        var adjSave = document.getElementById('btn-wp-adj-save');
+        if (btnZOut) btnZOut.onclick = function(ev) { ev.stopPropagation(); window.applyWallpaperPositionUI(wpPosState.offX, wpPosState.offY, wpPosState.zoom - 10); };
+        if (btnZIn) btnZIn.onclick = function(ev) { ev.stopPropagation(); window.applyWallpaperPositionUI(wpPosState.offX, wpPosState.offY, wpPosState.zoom + 10); };
+        if (adjReset) adjReset.onclick = function(ev) { ev.stopPropagation(); window.applyWallpaperPositionUI(0, 0, 100); };
+        if (adjSave) adjSave.onclick = function(ev) {
+          ev.stopPropagation();
+          if (window.AndroidBridge && window.AndroidBridge.saveWallpaperPosition) {
+            window.AndroidBridge.saveWallpaperPosition(wpPosState.offX, wpPosState.offY, wpPosState.zoom);
+          }
+          if (ov) ov.classList.add('hidden');
+          if (typeof showToast === 'function') showToast('Đã lưu vị trí ảnh nền & đồng bộ!');
+        };
+
+        if (ov) {
+          var gMode = null;
+          var gStart = null;
+          function touchDist(t0, t1) {
+            var dx = t0.clientX - t1.clientX, dy = t0.clientY - t1.clientY;
+            return Math.sqrt(dx * dx + dy * dy);
+          }
+          ov.addEventListener('touchstart', function(ev) {
+            if (ev.target && ev.target.closest('button')) return;
+            ev.preventDefault();
+            var photoBox = document.getElementById('standby-photo-layer');
+            var rect = photoBox ? photoBox.getBoundingClientRect() : { width: window.innerWidth, height: window.innerHeight * 0.7 };
+            if (ev.touches.length === 1) {
+              gMode = 'pan';
+              gStart = {
+                x: ev.touches[0].clientX,
+                y: ev.touches[0].clientY,
+                offX: wpPosState.offX,
+                offY: wpPosState.offY,
+                w: Math.max(100, rect.width),
+                h: Math.max(100, rect.height)
+              };
+            } else if (ev.touches.length >= 2) {
+              gMode = 'pinch';
+              var midX = (ev.touches[0].clientX + ev.touches[1].clientX) / 2;
+              var midY = (ev.touches[0].clientY + ev.touches[1].clientY) / 2;
+              gStart = {
+                dist: Math.max(10, touchDist(ev.touches[0], ev.touches[1])),
+                zoom: wpPosState.zoom,
+                x: midX,
+                y: midY,
+                offX: wpPosState.offX,
+                offY: wpPosState.offY,
+                w: Math.max(100, rect.width),
+                h: Math.max(100, rect.height)
+              };
+            }
+          }, { passive: false });
+
+          ov.addEventListener('touchmove', function(ev) {
+            if (!gMode || !gStart) return;
+            ev.preventDefault();
+            if (gMode === 'pan' && ev.touches.length === 1) {
+              var dxPct = ((ev.touches[0].clientX - gStart.x) / gStart.w) * 100;
+              var dyPct = ((ev.touches[0].clientY - gStart.y) / gStart.h) * 100;
+              window.applyWallpaperPositionUI(gStart.offX + dxPct, gStart.offY + dyPct, wpPosState.zoom);
+            } else if (ev.touches.length >= 2) {
+              if (gMode !== 'pinch') {
+                gMode = 'pinch';
+                var mX = (ev.touches[0].clientX + ev.touches[1].clientX) / 2;
+                var mY = (ev.touches[0].clientY + ev.touches[1].clientY) / 2;
+                gStart.dist = Math.max(10, touchDist(ev.touches[0], ev.touches[1]));
+                gStart.zoom = wpPosState.zoom;
+                gStart.x = mX; gStart.y = mY;
+                gStart.offX = wpPosState.offX; gStart.offY = wpPosState.offY;
+              }
+              var curDist = Math.max(10, touchDist(ev.touches[0], ev.touches[1]));
+              var newZoom = gStart.zoom * (curDist / gStart.dist);
+              var curMidX = (ev.touches[0].clientX + ev.touches[1].clientX) / 2;
+              var curMidY = (ev.touches[0].clientY + ev.touches[1].clientY) / 2;
+              var dxP = ((curMidX - gStart.x) / gStart.w) * 100;
+              var dyP = ((curMidY - gStart.y) / gStart.h) * 100;
+              window.applyWallpaperPositionUI(gStart.offX + dxP, gStart.offY + dyP, newZoom);
+            }
+          }, { passive: false });
+
+          ov.addEventListener('touchend', function(ev) {
+            if (ev.touches.length === 0) {
+              gMode = null;
+              gStart = null;
+            } else if (ev.touches.length === 1) {
+              var photoBox = document.getElementById('standby-photo-layer');
+              var rect = photoBox ? photoBox.getBoundingClientRect() : { width: window.innerWidth, height: window.innerHeight * 0.7 };
+              gMode = 'pan';
+              gStart = {
+                x: ev.touches[0].clientX,
+                y: ev.touches[0].clientY,
+                offX: wpPosState.offX,
+                offY: wpPosState.offY,
+                w: Math.max(100, rect.width),
+                h: Math.max(100, rect.height)
+              };
+            }
+          }, { passive: true });
+        }
+        document.getElementById('btn-android-reset-wp').onclick = function() {
+          window.AndroidBridge.resetWallpaperToDefault();
+          setTimeout(function() { location.reload(); }, 400);
+        };
+        var sel = document.getElementById('sel-android-interval');
+        sel.value = String(curMin);
+        sel.onchange = function() { window.AndroidBridge.setWeatherIntervalMinutes(parseInt(sel.value, 10) || 30); };
+        var dlBtn = document.getElementById('btn-download-wallpaper');
+        if (dlBtn) {
+          dlBtn.addEventListener('click', function(ev) {
+            ev.stopImmediatePropagation();
+            window.AndroidBridge.setStaticCalendarWallpaper();
+          }, true);
+        }
+        document.getElementById('btn-android-static-wp').onclick = function() { window.AndroidBridge.setStaticCalendarWallpaper(); };
+        document.getElementById('btn-android-live-wp').onclick = function() { window.AndroidBridge.openLiveWallpaper(); };
+        document.getElementById('btn-android-gps').onclick = function() {
+          window.AndroidBridge.refreshGpsWeather();
+          setTimeout(window.syncAndroidWeather, 2600);
+        };
+      }
+      if (window.AndroidBridge.syncNotes) {
+        try {
+          var savedNotesRaw = localStorage.getItem('s24u_bloc_notes_v1');
+          if (savedNotesRaw) {
+            window.AndroidBridge.syncNotes(savedNotesRaw);
+          } else if (typeof state !== 'undefined' && state.notes) {
+            window.AndroidBridge.syncNotes(JSON.stringify(state.notes));
+          }
+        } catch (e) {}
+      }
+    });
+  }
+})();
+</script>
+
+</body>
+</html>

@@ -409,7 +409,7 @@
                   <span id="st-wx-temp" class="text-[20px] font-extrabold leading-none shrink-0 tracking-tight" style="color:#1E293B">18°</span>
                   <div class="min-w-0 leading-tight">
                     <div id="st-wx-desc" class="text-[10px] font-bold truncate" style="color:#243447">Nhiều mây</div>
-                    <div id="st-wx-meta" class="text-[9px] font-semibold whitespace-nowrap" style="color:#475569">8°/18° • 💧 64%</div>
+                    <div id="st-wx-meta" class="text-[8.5px] font-semibold whitespace-nowrap tracking-[-0.015em]" style="color:#475569">8°/18° • 💧64% • ☂️10%</div>
                   </div>
                 </div>
               </div>
@@ -627,23 +627,27 @@
               </button>
             </div>
 
-            <!-- 4-pill Compact Current Stats Row -->
-            <div class="grid grid-cols-4 gap-1.5 text-center">
-              <div class="rounded-xl py-1.5 px-1" style="background: rgba(255,255,255,0.72); border: 1px solid rgba(180,160,150,0.22);">
-                <div class="text-[9.5px] font-semibold" style="color:#7A5C58">Độ ẩm</div>
-                <div id="wx-humidity" class="text-xs font-extrabold" style="color:#1E3A5F">--%</div>
+            <!-- 5-pill Compact Current Stats Row (Humidity 💧 + Rain Chance ☂️ separated) -->
+            <div class="grid grid-cols-5 gap-1 text-center">
+              <div class="rounded-xl py-1.5 px-0.5" style="background: rgba(255,255,255,0.72); border: 1px solid rgba(180,160,150,0.22);">
+                <div class="text-[9px] font-semibold" style="color:#7A5C58">💧 Độ ẩm</div>
+                <div id="wx-humidity" class="text-[11px] font-extrabold" style="color:#1E3A5F">--%</div>
               </div>
-              <div class="rounded-xl py-1.5 px-1" style="background: rgba(255,255,255,0.72); border: 1px solid rgba(180,160,150,0.22);">
-                <div class="text-[9.5px] font-semibold" style="color:#7A5C58">Gió</div>
-                <div id="wx-wind" class="text-xs font-extrabold" style="color:#1E3A5F">--</div>
+              <div class="rounded-xl py-1.5 px-0.5" style="background: rgba(255,255,255,0.72); border: 1px solid rgba(180,160,150,0.22);">
+                <div class="text-[9px] font-semibold" style="color:#7A5C58">☂️ Mưa</div>
+                <div id="wx-rain" class="text-[11px] font-extrabold" style="color:#0369A1">--%</div>
               </div>
-              <div class="rounded-xl py-1.5 px-1" style="background: rgba(255,255,255,0.72); border: 1px solid rgba(180,160,150,0.22);">
-                <div class="text-[9.5px] font-semibold" style="color:#7A5C58">Bình minh</div>
-                <div id="wx-sunrise" class="text-xs font-extrabold" style="color:#1E3A5F">--:--</div>
+              <div class="rounded-xl py-1.5 px-0.5" style="background: rgba(255,255,255,0.72); border: 1px solid rgba(180,160,150,0.22);">
+                <div class="text-[9px] font-semibold" style="color:#7A5C58">Gió</div>
+                <div id="wx-wind" class="text-[11px] font-extrabold" style="color:#1E3A5F">--</div>
               </div>
-              <div class="rounded-xl py-1.5 px-1" style="background: rgba(255,255,255,0.72); border: 1px solid rgba(180,160,150,0.22);">
-                <div class="text-[9.5px] font-semibold" style="color:#7A5C58">Hoàng hôn</div>
-                <div id="wx-sunset" class="text-xs font-extrabold" style="color:#1E3A5F">--:--</div>
+              <div class="rounded-xl py-1.5 px-0.5" style="background: rgba(255,255,255,0.72); border: 1px solid rgba(180,160,150,0.22);">
+                <div class="text-[9px] font-semibold" style="color:#7A5C58">Bình minh</div>
+                <div id="wx-sunrise" class="text-[11px] font-extrabold" style="color:#1E3A5F">--:--</div>
+              </div>
+              <div class="rounded-xl py-1.5 px-0.5" style="background: rgba(255,255,255,0.72); border: 1px solid rgba(180,160,150,0.22);">
+                <div class="text-[9px] font-semibold" style="color:#7A5C58">Hoàng hôn</div>
+                <div id="wx-sunset" class="text-[11px] font-extrabold" style="color:#1E3A5F">--:--</div>
               </div>
             </div>
 
@@ -2633,7 +2637,7 @@
         if (iconEl && d.emoji) iconEl.textContent = d.emoji;
         if (tempEl && d.temp !== undefined) tempEl.textContent = d.temp + '°';
         if (descEl && d.desc) descEl.textContent = d.desc;
-        if (metaEl) metaEl.textContent = (d.todayRange || '') + (d.humidity ? ' • 💧 ' + d.humidity + '%' : '');
+        if (metaEl) metaEl.textContent = (d.todayRange || '') + (d.humidity !== undefined ? ' • 💧' + d.humidity + '%' : '') + ' • ☂️' + (d.rainChance !== undefined ? d.rainChance : 0) + '%';
 
         var strip = document.getElementById('top-forecast-strip');
         if (strip) {
@@ -2694,6 +2698,8 @@
 
         var humEl = document.getElementById('wx-humidity');
         if (humEl && d.humidity !== undefined) humEl.textContent = d.humidity + '%';
+        var rainEl = document.getElementById('wx-rain');
+        if (rainEl) rainEl.textContent = (d.rainChance !== undefined ? d.rainChance : 0) + '%';
         var windEl = document.getElementById('wx-wind');
         if (windEl && d.windSpeed !== undefined) windEl.textContent = d.windSpeed + ' km/h';
         var srEl = document.getElementById('wx-sunrise');

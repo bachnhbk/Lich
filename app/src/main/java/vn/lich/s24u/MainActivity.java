@@ -292,6 +292,7 @@ public class MainActivity extends AppCompatActivity {
                 o.put("feelsLike", d.feelsLike);
                 o.put("windSpeed", d.windSpeed);
                 o.put("humidity", d.humidity);
+                o.put("rainChance", d.rainChance);
                 o.put("weatherCode", d.weatherCode);
                 o.put("desc", d.desc);
                 o.put("todayRange", d.todayRange);

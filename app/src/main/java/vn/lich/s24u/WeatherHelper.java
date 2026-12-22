@@ -29,6 +29,7 @@ public class WeatherHelper {
         public int feelsLike = 15;
         public double windSpeed = 1.2;
         public int humidity = 96;
+        public int rainChance = 0;
         public int weatherCode = 3;
         public String desc = "Nhiều mây";
         public String todayRange = "15°/17°";
@@ -53,6 +54,7 @@ public class WeatherHelper {
         d.address = ensureAdminPrefix(rawCached);
         d.temp = prefs.getInt("temp", d.temp);
         d.humidity = prefs.getInt("humidity", d.humidity);
+        d.rainChance = prefs.getInt("rain_chance", d.rainChance);
         d.weatherCode = prefs.getInt("wcode", d.weatherCode);
         d.desc = prefs.getString("desc", d.desc);
         d.todayRange = prefs.getString("today_range", d.todayRange);
@@ -346,6 +348,9 @@ public class WeatherHelper {
                             data.nextHourLabels[k] = hk.optString("time", data.nextHourLabels[k]);
                             data.nextHourTemps[k] = hk.optInt("temp", data.temp);
                             data.nextHourCodes[k] = hk.optInt("code", data.weatherCode);
+                            if (k == 0) {
+                                data.rainChance = hk.optInt("pop", 0);
+                            }
                         }
                     }
                 }
@@ -422,6 +427,7 @@ public class WeatherHelper {
             ed.putInt("feels_like", data.feelsLike);
             ed.putLong("wind_speed", Double.doubleToLongBits(data.windSpeed));
             ed.putInt("humidity", data.humidity);
+            ed.putInt("rain_chance", data.rainChance);
             ed.putInt("wcode", data.weatherCode);
             ed.putString("desc", data.desc);
             ed.putString("today_range", data.todayRange);

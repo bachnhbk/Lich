@@ -889,7 +889,7 @@ public class BlocRenderer {
         tp.setColor(Color.parseColor("#475569"));
         float metaSz = cardW * 0.024f;
         tp.setTextSize(metaSz);
-        String metaStr = weather.todayRange + " • 💧 " + weather.humidity + "%";
+        String metaStr = weather.todayRange + " • 💧" + weather.humidity + "% • ☂️" + weather.rainChance + "%";
         while (tp.measureText(metaStr) > stackMaxW && metaSz > cardW * 0.016f) {
             metaSz -= 0.6f;
             tp.setTextSize(metaSz);

@@ -56,6 +56,7 @@ public class MainActivity extends AppCompatActivity {
                 view.evaluateJavascript("window.syncAndroidStyle && window.syncAndroidStyle();", null);
                 view.evaluateJavascript("window.syncAndroidWeather && window.syncAndroidWeather();", null);
                 view.evaluateJavascript("window.syncAndroidWallpaper && window.syncAndroidWallpaper();", null);
+                handleOpenTabIntent(getIntent());
             }
         });
         webView.setWebChromeClient(new WebChromeClient() {
@@ -137,6 +138,26 @@ public class MainActivity extends AppCompatActivity {
     }
 
     
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handleOpenTabIntent(intent);
+    }
+
+    private void handleOpenTabIntent(Intent intent) {
+        if (intent == null || webView == null) return;
+        String tab = intent.getStringExtra("open_tab");
+        if (tab != null && !tab.isEmpty()) {
+            intent.removeExtra("open_tab");
+            final String safeTab = tab.replace("'", "");
+            webView.postDelayed(() -> webView.evaluateJavascript(
+                "window.openDrawer && window.openDrawer('" + safeTab + "'); window.syncAndroidWeather && window.syncAndroidWeather();",
+                null
+            ), 120);
+        }
+    }
+
     private int[] getRealScreenSize() {
         try {
             if (android.os.Build.VERSION.SDK_INT >= 30) {

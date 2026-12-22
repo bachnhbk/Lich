@@ -16,6 +16,7 @@ import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.service.wallpaper.WallpaperService;
+import android.view.MotionEvent;
 import android.view.SurfaceHolder;
 import java.util.concurrent.Executors;
 
@@ -236,6 +237,33 @@ public class LichWallpaperService extends WallpaperService {
         private float currentZoom = 0f;
         private SharedPreferences.OnSharedPreferenceChangeListener prefListener;
         private BroadcastReceiver dateTickReceiver;
+        private float downX = -1f, downY = -1f;
+        private long downTimeMs = 0L;
+        private final RectF lastWeatherTapRect = new RectF();
+
+        @Override
+        public void onTouchEvent(MotionEvent event) {
+            super.onTouchEvent(event);
+            if (event == null) return;
+            int act = event.getActionMasked();
+            if (act == MotionEvent.ACTION_DOWN) {
+                downX = event.getX();
+                downY = event.getY();
+                downTimeMs = System.currentTimeMillis();
+            } else if (act == MotionEvent.ACTION_UP) {
+                float dx = Math.abs(event.getX() - downX);
+                float dy = Math.abs(event.getY() - downY);
+                long dt = System.currentTimeMillis() - downTimeMs;
+                if (dx < 40f && dy < 40f && dt < 450L && lastWeatherTapRect.contains(event.getX(), event.getY())) {
+                    try {
+                        Intent i = new Intent(LichWallpaperService.this, MainActivity.class);
+                        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                        i.putExtra("open_tab", "weather");
+                        startActivity(i);
+                    } catch (Exception ignored) {}
+                }
+            }
+        }
 
         @Override
         public void onZoomChanged(float zoom) {
@@ -249,6 +277,7 @@ public class LichWallpaperService extends WallpaperService {
         @Override
         public void onCreate(SurfaceHolder surfaceHolder) {
             super.onCreate(surfaceHolder);
+            setTouchEventsEnabled(true);
             prefListener = (sp, key) -> drawFrame();
             getSharedPreferences("lich_prefs", MODE_PRIVATE).registerOnSharedPreferenceChangeListener(prefListener);
 
@@ -325,7 +354,16 @@ public class LichWallpaperService extends WallpaperService {
             try {
                 canvas = holder.lockCanvas();
                 if (canvas != null) {
-                    renderWallpaperFrame(LichWallpaperService.this, canvas, canvas.getWidth(), canvas.getHeight(), true, currentZoom * 0.018f);
+                    int cw = canvas.getWidth();
+                    int ch = canvas.getHeight();
+                    float extra = Math.max(0f, Math.min(0.032f, currentZoom * 0.018f));
+                    float mX = cw * (0.031f + extra);
+                    float cW = Math.min(cw - mX * 2f, ch * 0.60f);
+                    float cL = (cw - cW) * 0.5f;
+                    float cT = Math.max(ch * 0.056f, Math.min(ch * 0.068f, cw * 0.128f));
+                    float cH = Math.min(ch * 0.375f, Math.max(ch * 0.305f, cW * 0.77f));
+                    lastWeatherTapRect.set(cL, cT + cH * 0.70f, cL + cW, cT + cH * 1.02f);
+                    renderWallpaperFrame(LichWallpaperService.this, canvas, cw, ch, true, currentZoom * 0.018f);
                 }
             } finally {
                 if (canvas != null) {

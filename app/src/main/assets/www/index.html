@@ -398,7 +398,7 @@
             </div>
 
             <!-- Integrated Compact Weather Footer on Bloc Sheet (v5.5 synced with Wallpaper) -->
-            <div class="mt-1.5 pt-1.5 border-t border-slate-300/60 flex items-center justify-between gap-1.5">
+            <div id="bloc-wx-footer" onclick="event.stopPropagation(); window.openDrawer && window.openDrawer('weather');" class="mt-1.5 pt-1.5 border-t border-slate-300/60 flex items-center justify-between gap-1.5 cursor-pointer active:opacity-80">
               <div class="min-w-0 flex-1 pr-0.5">
                 <div class="flex items-center gap-1 mb-0.5 min-w-0">
                   <svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="#C62828"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 010-5 2.5 2.5 0 010 5z"/></svg>
@@ -1792,6 +1792,10 @@
     }
 
     function renderDrawerWeather() {
+      if (window.AndroidBridge && window.syncAndroidWeather) {
+        window.syncAndroidWeather();
+        return;
+      }
       const w = state.weather;
       document.getElementById('wx-humidity').textContent = `${w.humidity}%`;
       document.getElementById('wx-wind').textContent = `${w.wind} km/h`;
@@ -2292,7 +2296,7 @@
     // =========================================================================
     // 6. EVENT BINDINGS & INIT
     // =========================================================================
-    function openDrawer(tab) {
+    window.openDrawer = function openDrawer(tab) {
       if (tab) state.drawerTab = tab;
       document.getElementById('app-drawer').classList.remove('hidden');
       renderDrawerTabs();

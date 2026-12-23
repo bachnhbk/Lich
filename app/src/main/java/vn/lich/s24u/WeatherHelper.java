@@ -139,8 +139,10 @@ public class WeatherHelper {
         if (s.isEmpty()) return "";
         s = s.replaceAll("(?i)^phường\\s+", "P. ")
              .replaceAll("(?i)^xã\\s+", "X. ")
-             .replaceAll("(?i)^thị trấn\\s+", "TT. ");
-        // Fallback for bare cached/Geocoder names missing admin unit prefix
+             .replaceAll("(?i)^thị trấn\\s+", "TT. ")
+             .replaceAll("(?i)^(.+?)\\s+ward(\\s*,.*)?$", "P. $1$2")
+             .replaceAll("(?i)^(.+?)\\s+commune(\\s*,.*)?$", "X. $1$2")
+             .replaceAll("(?i)^(.+?)\\s+township(\\s*,.*)?$", "TT. $1$2");
         if (!s.matches("(?i)^(P\\.|X\\.|TT\\.)\\s+.+")) {
             if (s.matches("(?i)^Đức Xuân(\\s*,.*)?$")) {
                 s = "P. " + s;
@@ -148,7 +150,6 @@ public class WeatherHelper {
                 s = "X. " + s;
             }
         }
-        // Prefix province after comma with "T. " (or "TP. " for centrally-governed cities)
         int commaIdx = s.lastIndexOf(',');
         if (commaIdx > 0 && commaIdx < s.length() - 1) {
             String left = s.substring(0, commaIdx).trim();
@@ -166,42 +167,50 @@ public class WeatherHelper {
         return s;
     }
 
-    private static String normalizeAdminUnit(String sub, String fullLine, String admin) {
+    private static String normalizeAdminUnit(String sub, String fullLine, String admin, boolean defaultCommune) {
         String s = sub != null ? sub.trim() : "";
         String full = fullLine != null ? fullLine : "";
         String adm = admin != null ? admin.trim() : "";
 
-        // Clean admin area (remove leading "Tỉnh " / "Thành phố " for compact display)
         adm = adm.replaceAll("(?i)^(tỉnh|thành phố|tp\\.?)\\s+", "").trim();
 
-        // Check if sub already has Phường / Xã / Thị trấn
         if (s.matches("(?i)^phường\\s+.+")) {
             s = "P. " + s.replaceFirst("(?i)^phường\\s+", "").trim();
         } else if (s.matches("(?i)^xã\\s+.+")) {
             s = "X. " + s.replaceFirst("(?i)^xã\\s+", "").trim();
         } else if (s.matches("(?i)^thị trấn\\s+.+")) {
             s = "TT. " + s.replaceFirst("(?i)^thị trấn\\s+", "").trim();
+        } else if (s.matches("(?i)^.+\\s+ward$")) {
+            s = "P. " + s.replaceFirst("(?i)\\s+ward$", "").trim();
+        } else if (s.matches("(?i)^.+\\s+commune$")) {
+            s = "X. " + s.replaceFirst("(?i)\\s+commune$", "").trim();
+        } else if (s.matches("(?i)^.+\\s+township$")) {
+            s = "TT. " + s.replaceFirst("(?i)\\s+township$", "").trim();
         } else if (!s.isEmpty() && !s.matches("(?i)^(P\\.|X\\.|TT\\.)\\s+.+")) {
             String escaped = java.util.regex.Pattern.quote(s);
-            if (java.util.regex.Pattern.compile("(?i)(^|[,\\s])phường\\s+" + escaped + "($|[,\\s])").matcher(full).find()) {
+            if (java.util.regex.Pattern.compile("(?i)(^|[,\\s])phường\\s+" + escaped + "($|[,\\s])").matcher(full).find()
+                    || java.util.regex.Pattern.compile("(?i)(^|[,\\s])" + escaped + "\\s+ward($|[,\\s])").matcher(full).find()) {
                 s = "P. " + s;
-            } else if (java.util.regex.Pattern.compile("(?i)(^|[,\\s])xã\\s+" + escaped + "($|[,\\s])").matcher(full).find()) {
+            } else if (java.util.regex.Pattern.compile("(?i)(^|[,\\s])xã\\s+" + escaped + "($|[,\\s])").matcher(full).find()
+                    || java.util.regex.Pattern.compile("(?i)(^|[,\\s])" + escaped + "\\s+commune($|[,\\s])").matcher(full).find()) {
                 s = "X. " + s;
             } else if (java.util.regex.Pattern.compile("(?i)(^|[,\\s])thị trấn\\s+" + escaped + "($|[,\\s])").matcher(full).find()) {
                 s = "TT. " + s;
+            } else if (defaultCommune && !s.matches("(?i)^(quận|huyện|thị xã|thành phố|tp\\.|tx\\.|q\\.|h\\.)\\s+.+")) {
+                s = "X. " + s;
             }
         }
 
-        // If sub is still empty, try extracting "Phường ..." or "Xã ..." directly from fullLine
-        if (s.isEmpty() && !full.isEmpty()) {
+        if ((s.isEmpty() || !s.matches("(?i)^(P\\.|X\\.|TT\\.)\\s+.+")) && !full.isEmpty()) {
             java.util.regex.Matcher mP = java.util.regex.Pattern.compile("(?i)(?:^|[,\\s])phường\\s+([^,]+)").matcher(full);
+            java.util.regex.Matcher mX = java.util.regex.Pattern.compile("(?i)(?:^|[,\\s])xã\\s+([^,]+)").matcher(full);
+            java.util.regex.Matcher mT = java.util.regex.Pattern.compile("(?i)(?:^|[,\\s])thị trấn\\s+([^,]+)").matcher(full);
             if (mP.find()) {
                 s = "P. " + mP.group(1).trim();
-            } else {
-                java.util.regex.Matcher mX = java.util.regex.Pattern.compile("(?i)(?:^|[,\\s])xã\\s+([^,]+)").matcher(full);
-                if (mX.find()) {
-                    s = "X. " + mX.group(1).trim();
-                }
+            } else if (mX.find()) {
+                s = "X. " + mX.group(1).trim();
+            } else if (mT.find()) {
+                s = "TT. " + mT.group(1).trim();
             }
         }
 
@@ -223,19 +232,17 @@ public class WeatherHelper {
                 if (sub == null || sub.isEmpty()) sub = a.getSubAdminArea();
                 String admin = a.getAdminArea();
                 String fullLine = a.getMaxAddressLineIndex() >= 0 ? a.getAddressLine(0) : "";
-                geoResult = normalizeAdminUnit(sub, fullLine, admin);
-                // If Geocoder already gave an explicit P. / X. / TT. prefix, return immediately!
+                geoResult = normalizeAdminUnit(sub, fullLine, admin, false);
                 if (geoResult != null && geoResult.matches("^(P\\.|X\\.|TT\\.)\\s+.+")) {
                     return geoResult;
                 }
             }
         } catch (Exception ignored) {}
 
-        // Otherwise query Nominatim (addressdetails=1) which reliably includes "Phường" / "Xã" in Vietnam
         try {
             String urlStr = "https://nominatim.openstreetmap.org/reverse?format=json&addressdetails=1&zoom=14&lat=" + lat + "&lon=" + lon + "&accept-language=vi";
             HttpURLConnection conn = (HttpURLConnection) new URL(urlStr).openConnection();
-            conn.setRequestProperty("User-Agent", "LichS24U/3.4");
+            conn.setRequestProperty("User-Agent", "LichS24U/6.2");
             conn.setConnectTimeout(5000);
             conn.setReadTimeout(5000);
             BufferedReader br = new BufferedReader(new InputStreamReader(conn.getInputStream()));
@@ -247,16 +254,25 @@ public class WeatherHelper {
             JSONObject addr = rootObj.optJSONObject("address");
             String displayName = rootObj.optString("display_name", "");
             if (addr != null) {
-                String sub = addr.optString("suburb",
-                    addr.optString("quarter",
-                    addr.optString("neighbourhood",
-                    addr.optString("village",
-                    addr.optString("town",
-                    addr.optString("hamlet",
-                    addr.optString("city_district",
-                    addr.optString("county", ""))))))));
+                boolean isVillage = false;
+                String sub = addr.optString("suburb", "");
+                if (sub.isEmpty()) sub = addr.optString("quarter", "");
+                if (sub.isEmpty()) {
+                    sub = addr.optString("village", "");
+                    if (!sub.isEmpty()) isVillage = true;
+                }
+                if (sub.isEmpty()) sub = addr.optString("town", "");
+                if (sub.isEmpty()) {
+                    sub = addr.optString("municipality", "");
+                    if (!sub.isEmpty()) isVillage = true;
+                }
+                if (sub.isEmpty()) sub = addr.optString("neighbourhood", "");
+                if (sub.isEmpty()) sub = addr.optString("hamlet", "");
+                if (sub.isEmpty()) sub = addr.optString("city_district", "");
+                if (sub.isEmpty()) sub = addr.optString("county", "");
+
                 String city = addr.optString("state", addr.optString("city", addr.optString("province", "")));
-                String nomResult = normalizeAdminUnit(sub, displayName, city);
+                String nomResult = normalizeAdminUnit(sub, displayName, city, isVillage);
                 if (nomResult != null && !nomResult.isEmpty()) {
                     if (nomResult.matches("^(P\\.|X\\.|TT\\.)\\s+.+") || geoResult == null || geoResult.isEmpty()) {
                         return nomResult;

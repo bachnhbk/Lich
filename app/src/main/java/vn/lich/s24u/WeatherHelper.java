@@ -167,6 +167,26 @@ public class WeatherHelper {
         return s;
     }
 
+    private static boolean isHamletOrVillageSub(String name) {
+        if (name == null) return true;
+        String t = name.trim();
+        return t.isEmpty() || t.matches("(?i)^(thôn|bản|xóm|tổ|khu phố|khu|ấp|buôn|làng|khóm|đội|cụm)\\b.*");
+    }
+
+    private static String extractAdminFromFullLine(String full) {
+        if (full == null || full.isEmpty()) return "";
+        java.util.regex.Matcher mP = java.util.regex.Pattern.compile("(?i)(?:^|[,\\s])phường\\s+([^,]+)").matcher(full);
+        if (mP.find()) return "P. " + mP.group(1).trim();
+        java.util.regex.Matcher mT = java.util.regex.Pattern.compile("(?i)(?:^|[,\\s])thị trấn\\s+([^,]+)").matcher(full);
+        if (mT.find()) return "TT. " + mT.group(1).trim();
+        java.util.regex.Matcher mX = java.util.regex.Pattern.compile("(?i)(?:^|[,\\s])xã\\s+([^,]+)").matcher(full);
+        if (mX.find()) {
+            String cand = mX.group(1).trim();
+            if (!isHamletOrVillageSub(cand)) return "X. " + cand;
+        }
+        return "";
+    }
+
     private static String normalizeAdminUnit(String sub, String fullLine, String admin, boolean defaultCommune) {
         String s = sub != null ? sub.trim() : "";
         String full = fullLine != null ? fullLine : "";
@@ -174,43 +194,28 @@ public class WeatherHelper {
 
         adm = adm.replaceAll("(?i)^(tỉnh|thành phố|tp\\.?)\\s+", "").trim();
 
-        if (s.matches("(?i)^phường\\s+.+")) {
-            s = "P. " + s.replaceFirst("(?i)^phường\\s+", "").trim();
-        } else if (s.matches("(?i)^xã\\s+.+")) {
-            s = "X. " + s.replaceFirst("(?i)^xã\\s+", "").trim();
-        } else if (s.matches("(?i)^thị trấn\\s+.+")) {
-            s = "TT. " + s.replaceFirst("(?i)^thị trấn\\s+", "").trim();
-        } else if (s.matches("(?i)^.+\\s+ward$")) {
-            s = "P. " + s.replaceFirst("(?i)\\s+ward$", "").trim();
-        } else if (s.matches("(?i)^.+\\s+commune$")) {
-            s = "X. " + s.replaceFirst("(?i)\\s+commune$", "").trim();
-        } else if (s.matches("(?i)^.+\\s+township$")) {
-            s = "TT. " + s.replaceFirst("(?i)\\s+township$", "").trim();
-        } else if (!s.isEmpty() && !s.matches("(?i)^(P\\.|X\\.|TT\\.)\\s+.+")) {
-            String escaped = java.util.regex.Pattern.quote(s);
-            if (java.util.regex.Pattern.compile("(?i)(^|[,\\s])phường\\s+" + escaped + "($|[,\\s])").matcher(full).find()
-                    || java.util.regex.Pattern.compile("(?i)(^|[,\\s])" + escaped + "\\s+ward($|[,\\s])").matcher(full).find()) {
-                s = "P. " + s;
-            } else if (java.util.regex.Pattern.compile("(?i)(^|[,\\s])xã\\s+" + escaped + "($|[,\\s])").matcher(full).find()
-                    || java.util.regex.Pattern.compile("(?i)(^|[,\\s])" + escaped + "\\s+commune($|[,\\s])").matcher(full).find()) {
-                s = "X. " + s;
-            } else if (java.util.regex.Pattern.compile("(?i)(^|[,\\s])thị trấn\\s+" + escaped + "($|[,\\s])").matcher(full).find()) {
-                s = "TT. " + s;
-            } else if (defaultCommune && !s.matches("(?i)^(quận|huyện|thị xã|thành phố|tp\\.|tx\\.|q\\.|h\\.)\\s+.+")) {
-                s = "X. " + s;
-            }
-        }
+        String fromFull = extractAdminFromFullLine(full);
+        if (!fromFull.isEmpty()) {
+            s = fromFull;
+        } else {
+            if (isHamletOrVillageSub(s)) s = "";
 
-        if ((s.isEmpty() || !s.matches("(?i)^(P\\.|X\\.|TT\\.)\\s+.+")) && !full.isEmpty()) {
-            java.util.regex.Matcher mP = java.util.regex.Pattern.compile("(?i)(?:^|[,\\s])phường\\s+([^,]+)").matcher(full);
-            java.util.regex.Matcher mX = java.util.regex.Pattern.compile("(?i)(?:^|[,\\s])xã\\s+([^,]+)").matcher(full);
-            java.util.regex.Matcher mT = java.util.regex.Pattern.compile("(?i)(?:^|[,\\s])thị trấn\\s+([^,]+)").matcher(full);
-            if (mP.find()) {
-                s = "P. " + mP.group(1).trim();
-            } else if (mX.find()) {
-                s = "X. " + mX.group(1).trim();
-            } else if (mT.find()) {
-                s = "TT. " + mT.group(1).trim();
+            if (s.matches("(?i)^phường\\s+.+")) {
+                s = "P. " + s.replaceFirst("(?i)^phường\\s+", "").trim();
+            } else if (s.matches("(?i)^xã\\s+.+")) {
+                s = "X. " + s.replaceFirst("(?i)^xã\\s+", "").trim();
+            } else if (s.matches("(?i)^thị trấn\\s+.+")) {
+                s = "TT. " + s.replaceFirst("(?i)^thị trấn\\s+", "").trim();
+            } else if (s.matches("(?i)^.+\\s+ward$")) {
+                s = "P. " + s.replaceFirst("(?i)\\s+ward$", "").trim();
+            } else if (s.matches("(?i)^.+\\s+commune$")) {
+                s = "X. " + s.replaceFirst("(?i)\\s+commune$", "").trim();
+            } else if (s.matches("(?i)^.+\\s+township$")) {
+                s = "TT. " + s.replaceFirst("(?i)\\s+township$", "").trim();
+            } else if (!s.isEmpty() && !s.matches("(?i)^(P\\.|X\\.|TT\\.)\\s+.+")) {
+                if (defaultCommune && !s.matches("(?i)^(quận|huyện|thị xã|thành phố|tp\\.|tx\\.|q\\.|h\\.)\\s+.+") && !s.equalsIgnoreCase(adm)) {
+                    s = "X. " + s;
+                }
             }
         }
 
@@ -227,22 +232,25 @@ public class WeatherHelper {
             List<Address> list = geocoder.getFromLocation(lat, lon, 1);
             if (list != null && !list.isEmpty()) {
                 Address a = list.get(0);
-                String sub = a.getSubLocality();
-                if (sub == null || sub.isEmpty()) sub = a.getLocality();
-                if (sub == null || sub.isEmpty()) sub = a.getSubAdminArea();
                 String admin = a.getAdminArea();
                 String fullLine = a.getMaxAddressLineIndex() >= 0 ? a.getAddressLine(0) : "";
-                geoResult = normalizeAdminUnit(sub, fullLine, admin, false);
-                if (geoResult != null && geoResult.matches("^(P\\.|X\\.|TT\\.)\\s+.+")) {
+                String sub = a.getSubLocality();
+                if (isHamletOrVillageSub(sub)) sub = a.getLocality();
+                if (isHamletOrVillageSub(sub)) sub = a.getSubAdminArea();
+                boolean likelyCommune = (sub != null && !isHamletOrVillageSub(sub)
+                    && !sub.matches("(?i)^(phường|thị trấn|quận|huyện|thị xã|thành phố|tp\\.|tx\\.|q\\.|h\\.)\\b.*")
+                    && (admin == null || !sub.equalsIgnoreCase(admin.replaceAll("(?i)^(tỉnh|thành phố)\\s+", "").trim())));
+                geoResult = normalizeAdminUnit(sub, fullLine, admin, likelyCommune);
+                if (geoResult != null && !geoResult.isEmpty()) {
                     return geoResult;
                 }
             }
         } catch (Exception ignored) {}
 
         try {
-            String urlStr = "https://nominatim.openstreetmap.org/reverse?format=json&addressdetails=1&zoom=14&lat=" + lat + "&lon=" + lon + "&accept-language=vi";
+            String urlStr = "https://nominatim.openstreetmap.org/reverse?format=json&addressdetails=1&zoom=12&lat=" + lat + "&lon=" + lon + "&accept-language=vi";
             HttpURLConnection conn = (HttpURLConnection) new URL(urlStr).openConnection();
-            conn.setRequestProperty("User-Agent", "LichS24U/6.2");
+            conn.setRequestProperty("User-Agent", "LichS24U/6.3");
             conn.setConnectTimeout(5000);
             conn.setReadTimeout(5000);
             BufferedReader br = new BufferedReader(new InputStreamReader(conn.getInputStream()));
@@ -256,27 +264,23 @@ public class WeatherHelper {
             if (addr != null) {
                 boolean isVillage = false;
                 String sub = addr.optString("suburb", "");
-                if (sub.isEmpty()) sub = addr.optString("quarter", "");
-                if (sub.isEmpty()) {
+                if (isHamletOrVillageSub(sub)) sub = addr.optString("quarter", "");
+                if (isHamletOrVillageSub(sub)) {
                     sub = addr.optString("village", "");
-                    if (!sub.isEmpty()) isVillage = true;
+                    if (!isHamletOrVillageSub(sub)) isVillage = true;
                 }
-                if (sub.isEmpty()) sub = addr.optString("town", "");
-                if (sub.isEmpty()) {
+                if (isHamletOrVillageSub(sub)) sub = addr.optString("town", "");
+                if (isHamletOrVillageSub(sub)) {
                     sub = addr.optString("municipality", "");
-                    if (!sub.isEmpty()) isVillage = true;
+                    if (!isHamletOrVillageSub(sub)) isVillage = true;
                 }
-                if (sub.isEmpty()) sub = addr.optString("neighbourhood", "");
-                if (sub.isEmpty()) sub = addr.optString("hamlet", "");
-                if (sub.isEmpty()) sub = addr.optString("city_district", "");
-                if (sub.isEmpty()) sub = addr.optString("county", "");
+                if (isHamletOrVillageSub(sub)) sub = addr.optString("city_district", "");
+                if (isHamletOrVillageSub(sub)) sub = addr.optString("county", "");
 
                 String city = addr.optString("state", addr.optString("city", addr.optString("province", "")));
                 String nomResult = normalizeAdminUnit(sub, displayName, city, isVillage);
                 if (nomResult != null && !nomResult.isEmpty()) {
-                    if (nomResult.matches("^(P\\.|X\\.|TT\\.)\\s+.+") || geoResult == null || geoResult.isEmpty()) {
-                        return nomResult;
-                    }
+                    return nomResult;
                 }
             }
         } catch (Exception ignored) {}

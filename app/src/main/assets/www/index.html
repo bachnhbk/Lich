@@ -368,7 +368,7 @@
                 <div class="flex-1 flex items-center justify-center py-1">
                   <div id="st-solar" class="text-[64px] sm:text-[74px] font-black tracking-tighter text-rose-700 leading-[0.90]">22</div>
                 </div>
-                <div id="st-week-strip" class="grid gap-[2px] items-stretch text-center pt-1" style="grid-template-columns: 1.62fr repeat(7, 1fr) 1.68fr;"></div>
+                <div id="st-week-strip" class="grid gap-[2px] items-stretch text-center pt-1" style="grid-template-columns: 1.65fr repeat(7, 1fr) 1.82fr;"></div>
               </div>
 
               <!-- Right (5 cols): Exact Reference Layout — Golden Lunar Day + Soft Italic Năm + Equal-Size THÁNG/NGÀY/GIỜ -->
@@ -1303,8 +1303,8 @@
             <div class="text-[9.5px] ${isTd ? 'font-black' : 'font-bold'} leading-tight" style="color:${col}">${cur.getDate()}</div>
           </div>`;
         }
-        wkHtml += `<div class="rounded px-0.5 py-0.5 text-white flex flex-col justify-center overflow-hidden" style="background:#0284c7">
-          <div class="text-[6px] font-extrabold leading-none whitespace-nowrap">NGÀY</div>
+        wkHtml += `<div class="rounded px-0.5 py-0.5 text-white flex flex-col items-center justify-center" style="background:#0284c7">
+          <div class="text-[5.8px] font-extrabold leading-none whitespace-nowrap tracking-[-0.02em]">NGÀY</div>
           <div class="text-[8.5px] font-black leading-tight tracking-tighter">${dayOfYr}</div>
         </div>`;
         wkStrip.innerHTML = wkHtml;

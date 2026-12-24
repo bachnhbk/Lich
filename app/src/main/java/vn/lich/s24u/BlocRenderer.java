@@ -840,10 +840,11 @@ public class BlocRenderer {
         canvas.drawCircle(pinCx, pinCy, pinR * 0.36f, pinP);
 
         float locTextX = locX + pinR * 2.7f;
+        tp.setShadowLayer(Math.max(2f, cardW * 0.0022f), 0f, Math.max(1f, cardW * 0.0011f), Color.argb(178, 255, 255, 255));
         tp.setTextAlign(Paint.Align.LEFT);
         tp.setTypeface(tfBold());
         tp.setFakeBoldText(true);
-        tp.setColor(Color.parseColor("#1E293B"));
+        tp.setColor(Color.parseColor("#0F172A"));
         float locSize = cardW * 0.031f;
         tp.setTextSize(locSize);
         String locText = weather.address.replace("📍", "").trim();
@@ -863,7 +864,7 @@ public class BlocRenderer {
 
         tp.setTypeface(tfExtraBold());
         tp.setFakeBoldText(true);
-        tp.setColor(Color.parseColor("#1E293B"));
+        tp.setColor(Color.parseColor("#0F172A"));
         tp.setTextSize(cardW * 0.062f);
         String tempStr = weather.temp + "°";
         drawCrispBoldText(canvas, tempStr, locX + emojiW, tempY, tp, 0.044f);
@@ -939,5 +940,6 @@ public class BlocRenderer {
             drawCrispBoldText(canvas, hourTemp + "°", fRect.centerX(), fRect.top + fRect.height() * 0.90f, tp, 0.040f);
             tp.setFakeBoldText(false);
         }
+        tp.clearShadowLayer();
     }
 }

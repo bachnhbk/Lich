@@ -225,6 +225,48 @@ public class WeatherHelper {
         return ensureAdminPrefix(!s.isEmpty() ? s : adm);
     }
 
+    private static String detectPrefixFromNominatim(double lat, double lon, String bareSub) {
+        try {
+            String urlStr = "https://nominatim.openstreetmap.org/reverse?format=json&addressdetails=1&zoom=12&lat=" + lat + "&lon=" + lon + "&accept-language=vi";
+            HttpURLConnection conn = (HttpURLConnection) new URL(urlStr).openConnection();
+            conn.setRequestProperty("User-Agent", "LichS24U/6.5");
+            conn.setConnectTimeout(4500);
+            conn.setReadTimeout(4500);
+            BufferedReader br = new BufferedReader(new InputStreamReader(conn.getInputStream()));
+            StringBuilder sb = new StringBuilder();
+            String line;
+            while ((line = br.readLine()) != null) sb.append(line);
+            br.close();
+            JSONObject rootObj = new JSONObject(sb.toString());
+            JSONObject addr = rootObj.optJSONObject("address");
+            String displayName = rootObj.optString("display_name", "");
+            String qSub = java.util.regex.Pattern.quote(bareSub.trim());
+            if (java.util.regex.Pattern.compile("(?i)(?:^|[,\\s])phường\\s+" + qSub + "(?:$|[,\\s])").matcher(displayName).find()) {
+                return "P. ";
+            }
+            if (java.util.regex.Pattern.compile("(?i)(?:^|[,\\s])thị trấn\\s+" + qSub + "(?:$|[,\\s])").matcher(displayName).find()) {
+                return "TT. ";
+            }
+            if (java.util.regex.Pattern.compile("(?i)(?:^|[,\\s])xã\\s+" + qSub + "(?:$|[,\\s])").matcher(displayName).find()) {
+                return "X. ";
+            }
+            if (addr != null) {
+                String suburb = addr.optString("suburb", "").trim();
+                String quarter = addr.optString("quarter", "").trim();
+                String village = addr.optString("village", "").trim();
+                if ((!suburb.isEmpty() && !isHamletOrVillageSub(suburb))
+                        || (!quarter.isEmpty() && !isHamletOrVillageSub(quarter))
+                        || java.util.regex.Pattern.compile("(?i)(?:^|[,\\s])phường\\s+").matcher(displayName).find()) {
+                    return "P. ";
+                }
+                if (!village.isEmpty() && !isHamletOrVillageSub(village)) {
+                    return "X. ";
+                }
+            }
+        } catch (Exception ignored) {}
+        return "";
+    }
+
     private static String reverseGeocode(Context context, double lat, double lon) {
         String geoResult = null;
         try {
@@ -237,8 +279,39 @@ public class WeatherHelper {
                 String sub = a.getSubLocality();
                 if (isHamletOrVillageSub(sub)) sub = a.getLocality();
                 if (isHamletOrVillageSub(sub)) sub = a.getSubAdminArea();
-                boolean likelyCommune = (sub != null && !isHamletOrVillageSub(sub)
-                    && !sub.matches("(?i)^(phường|thị trấn|quận|huyện|thị xã|thành phố|tp\\.|tx\\.|q\\.|h\\.)\\b.*")
+
+                String fromFull = extractAdminFromFullLine(fullLine);
+                boolean hasExplicitPrefix = !fromFull.isEmpty()
+                        || (sub != null && sub.matches("(?i)^(phường|xã|thị trấn|quận|huyện|thị xã|thành phố|p\\.|x\\.|tt\\.|tp\\.|tx\\.|q\\.|h\\.)\\b.*"))
+                        || (sub != null && sub.matches("(?i)^.+\\s+(ward|commune|township)$"));
+
+                if (!hasExplicitPrefix && sub != null && !isHamletOrVillageSub(sub)) {
+                    String detectedPrefix = "";
+                    try {
+                        Geocoder enGeo = new Geocoder(context, Locale.US);
+                        List<Address> enList = enGeo.getFromLocation(lat, lon, 1);
+                        if (enList != null && !enList.isEmpty()) {
+                            Address ea = enList.get(0);
+                            String enFull = (ea.getMaxAddressLineIndex() >= 0 ? ea.getAddressLine(0) : "")
+                                    + " " + (ea.getSubLocality() != null ? ea.getSubLocality() : "")
+                                    + " " + (ea.getLocality() != null ? ea.getLocality() : "");
+                            if (enFull.matches("(?i).*\\bward\\b.*")) detectedPrefix = "P. ";
+                            else if (enFull.matches("(?i).*\\btownship\\b.*")) detectedPrefix = "TT. ";
+                            else if (enFull.matches("(?i).*\\bcommune\\b.*")) detectedPrefix = "X. ";
+                        }
+                    } catch (Exception ignored) {}
+
+                    if (detectedPrefix.isEmpty()) {
+                        detectedPrefix = detectPrefixFromNominatim(lat, lon, sub);
+                    }
+                    if (!detectedPrefix.isEmpty()) {
+                        sub = detectedPrefix + sub.trim();
+                        hasExplicitPrefix = true;
+                    }
+                }
+
+                boolean likelyCommune = (!hasExplicitPrefix && sub != null && !isHamletOrVillageSub(sub)
+                    && !sub.matches("(?i)^(phường|thị trấn|quận|huyện|thị xã|thành phố|p\\.|x\\.|tt\\.|tp\\.|tx\\.|q\\.|h\\.)\\b.*")
                     && (admin == null || !sub.equalsIgnoreCase(admin.replaceAll("(?i)^(tỉnh|thành phố)\\s+", "").trim())));
                 geoResult = normalizeAdminUnit(sub, fullLine, admin, likelyCommune);
                 if (geoResult != null && !geoResult.isEmpty()) {
@@ -250,7 +323,7 @@ public class WeatherHelper {
         try {
             String urlStr = "https://nominatim.openstreetmap.org/reverse?format=json&addressdetails=1&zoom=12&lat=" + lat + "&lon=" + lon + "&accept-language=vi";
             HttpURLConnection conn = (HttpURLConnection) new URL(urlStr).openConnection();
-            conn.setRequestProperty("User-Agent", "LichS24U/6.3");
+            conn.setRequestProperty("User-Agent", "LichS24U/6.5");
             conn.setConnectTimeout(5000);
             conn.setReadTimeout(5000);
             BufferedReader br = new BufferedReader(new InputStreamReader(conn.getInputStream()));

@@ -133,6 +133,12 @@ public class WeatherHelper {
         return best;
     }
 
+    private static boolean isThaiNguyenWard(String unitName) {
+        if (unitName == null) return false;
+        String u = unitName.trim();
+        return u.matches("(?i)^(Đức Xuân|Bắc Kạn|Phan Đình Phùng|Quyết Thắng|Gia Sàng|Quan Triều|Tích Lương|Sông Công|Bách Quang|Bá Xuyên|Linh Sơn|Phúc Thuận|Phổ Yên|Vạn Xuân|Trung Thành)$");
+    }
+
     private static String ensureAdminPrefix(String raw) {
         if (raw == null) return "";
         String s = raw.replace("📍", "").trim();
@@ -143,26 +149,31 @@ public class WeatherHelper {
              .replaceAll("(?i)^(.+?)\\s+ward(\\s*,.*)?$", "P. $1$2")
              .replaceAll("(?i)^(.+?)\\s+commune(\\s*,.*)?$", "X. $1$2")
              .replaceAll("(?i)^(.+?)\\s+township(\\s*,.*)?$", "TT. $1$2");
-        if (!s.matches("(?i)^(P\\.|X\\.|TT\\.)\\s+.+")) {
-            if (s.matches("(?i)^Đức Xuân(\\s*,.*)?$")) {
-                s = "P. " + s;
-            } else if (s.matches("(?i)^Bằng Thành(\\s*,.*)?$")) {
-                s = "X. " + s;
-            }
-        }
+
         int commaIdx = s.lastIndexOf(',');
         if (commaIdx > 0 && commaIdx < s.length() - 1) {
             String left = s.substring(0, commaIdx).trim();
             String right = s.substring(commaIdx + 1).trim();
-            right = right.replaceFirst("(?i)^(tỉnh|thành phố)\\s+", "").trim();
-            if (!right.matches("(?i)^(T\\.|TP\\.)\\s+.+")) {
-                if (right.matches("(?i)^(Hà Nội|Hồ Chí Minh|Đà Nẵng|Hải Phòng|Cần Thơ|Huế)$")) {
-                    right = "TP. " + right;
-                } else if (!right.isEmpty()) {
-                    right = "T. " + right;
+            right = right.replaceFirst("(?i)^(tỉnh|thành phố|t\\.|tp\\.)\\s+", "").trim();
+            String bareLeft = left.replaceFirst("(?i)^(P\\.|X\\.|TT\\.)\\s+", "").trim();
+            if (right.equalsIgnoreCase("Thái Nguyên") || right.equalsIgnoreCase("Bắc Kạn")) {
+                if (isThaiNguyenWard(bareLeft)) {
+                    left = "P. " + bareLeft;
+                } else if (!left.matches("(?i)^(P\\.|X\\.|TT\\.)\\s+.+") && !bareLeft.isEmpty() && !bareLeft.equalsIgnoreCase(right)) {
+                    left = "X. " + bareLeft;
                 }
             }
+            if (right.matches("(?i)^(Hà Nội|Hồ Chí Minh|Đà Nẵng|Hải Phòng|Cần Thơ|Huế)$")) {
+                right = "TP. " + right;
+            } else if (!right.isEmpty()) {
+                right = "T. " + right;
+            }
             s = left + ", " + right;
+        } else {
+            String bare = s.replaceFirst("(?i)^(P\\.|X\\.|TT\\.)\\s+", "").trim();
+            if (isThaiNguyenWard(bare)) {
+                s = "P. " + bare;
+            }
         }
         return s;
     }
@@ -227,7 +238,7 @@ public class WeatherHelper {
 
     private static String detectPrefixFromNominatim(double lat, double lon, String bareSub) {
         try {
-            String urlStr = "https://nominatim.openstreetmap.org/reverse?format=json&addressdetails=1&zoom=12&lat=" + lat + "&lon=" + lon + "&accept-language=vi";
+            String urlStr = "https://nominatim.openstreetmap.org/reverse?format=json&addressdetails=1&zoom=14&lat=" + lat + "&lon=" + lon + "&accept-language=vi";
             HttpURLConnection conn = (HttpURLConnection) new URL(urlStr).openConnection();
             conn.setRequestProperty("User-Agent", "LichS24U/6.5");
             conn.setConnectTimeout(4500);
@@ -271,11 +282,18 @@ public class WeatherHelper {
         String geoResult = null;
         try {
             Geocoder geocoder = new Geocoder(context, new Locale("vi", "VN"));
-            List<Address> list = geocoder.getFromLocation(lat, lon, 1);
+            List<Address> list = geocoder.getFromLocation(lat, lon, 3);
             if (list != null && !list.isEmpty()) {
                 Address a = list.get(0);
                 String admin = a.getAdminArea();
-                String fullLine = a.getMaxAddressLineIndex() >= 0 ? a.getAddressLine(0) : "";
+                StringBuilder flSb = new StringBuilder();
+                for (Address candA : list) {
+                    if (candA.getMaxAddressLineIndex() >= 0 && candA.getAddressLine(0) != null) {
+                        if (flSb.length() > 0) flSb.append(" | ");
+                        flSb.append(candA.getAddressLine(0));
+                    }
+                }
+                String fullLine = flSb.toString();
                 String sub = a.getSubLocality();
                 if (isHamletOrVillageSub(sub)) sub = a.getLocality();
                 if (isHamletOrVillageSub(sub)) sub = a.getSubAdminArea();
@@ -289,7 +307,7 @@ public class WeatherHelper {
                     String detectedPrefix = "";
                     try {
                         Geocoder enGeo = new Geocoder(context, Locale.US);
-                        List<Address> enList = enGeo.getFromLocation(lat, lon, 1);
+                        List<Address> enList = enGeo.getFromLocation(lat, lon, 3);
                         if (enList != null && !enList.isEmpty()) {
                             Address ea = enList.get(0);
                             String enFull = (ea.getMaxAddressLineIndex() >= 0 ? ea.getAddressLine(0) : "")
@@ -321,7 +339,7 @@ public class WeatherHelper {
         } catch (Exception ignored) {}
 
         try {
-            String urlStr = "https://nominatim.openstreetmap.org/reverse?format=json&addressdetails=1&zoom=12&lat=" + lat + "&lon=" + lon + "&accept-language=vi";
+            String urlStr = "https://nominatim.openstreetmap.org/reverse?format=json&addressdetails=1&zoom=14&lat=" + lat + "&lon=" + lon + "&accept-language=vi";
             HttpURLConnection conn = (HttpURLConnection) new URL(urlStr).openConnection();
             conn.setRequestProperty("User-Agent", "LichS24U/6.5");
             conn.setConnectTimeout(5000);
